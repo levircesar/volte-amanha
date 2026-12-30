@@ -1,6 +1,6 @@
 export type Quality = 'falhou' | 'ok' | 'perfeito' | 'torto'
 export type Rarity = 'comum' | 'urgente' | 'raro' | 'dourado' | 'amaldicoado'
-export type Branch = 'fila' | 'dinheiro' | 'braco' | 'tinta' | 'equipe' | 'jeitinho' | 'cafe' | 'sistema'
+export type Branch = 'fila' | 'dinheiro' | 'braco' | 'papel' | 'tinta' | 'equipe' | 'jeitinho' | 'cafe' | 'sistema'
 
 /** Stats: valor final = (base + soma dos add) * produto dos mul. Bases em BASE_STATS (engine.ts). */
 export type Stat =
@@ -25,6 +25,10 @@ export type Stat =
   | 'freshStamps'    // 3 = carimbadas em dobro depois de molhar
   | 'paperMax'       // 16 = carimbadas por maço
   | 'paperSpeed'     // 1 = pegar um maço leva RECARGA_SECONDS
+  | 'packPrize'      // 1 = força do prêmio de cada maço que acaba (só com o Maço Premiado)
+  | 'bossQuestions'  // 1 = quantas perguntas o Seu Osvaldo traz (0.5 = metade)
+  | 'bossExit'       // 1 = pressa dele para largar o guichê (2 = sai na metade do tempo)
+  | 'bossHelp'       // 0 = parte das perguntas que a equipe responde sozinha, por segundo
 
 export interface Effect { stat: Stat; op: 'add' | 'mul'; value: number } // aplicado por nível (mul: value^nível)
 export interface Upgrade {
@@ -44,14 +48,14 @@ export interface Doc extends DocTemplate { key: number; protocol: string; visito
 /** Poderes comprados que disparam sozinhos durante as carimbadas. */
 export type Poder = 'raio' | 'gigante' | 'chuva' | 'aviao' | 'caramelo' | 'caixa' | 'pamonha' | 'ovni' | 'digital' | 'feriado' | 'buraco' | 'decreto'
 export type Insumo = 'tinta' | 'papel'
-export type EventKind = 'sexta' | 'sistema' | 'caramelo'
+export type EventKind = 'sexta' | 'sistema' | 'caramelo' | 'furafila' | 'ventania' | 'telefone'
 export interface ActiveEvent { kind: EventKind; left: number; total: number; hits: number; need: number }
-export interface Boss { hp: number; max: number; left: number; total: number; question: string }
+export interface Boss { hp: number; max: number; /** perguntas que a equipe poupou ou respondeu */ equipe: number; left: number; total: number; question: string }
 
 export interface GameEvents {
   charge: undefined                      // o braço começou a subir sozinho
   nudge: undefined                       // clique que só apressou o braço
-  impact: { quality: Quality; gain: number; people: number; /** gente do clique somada à da equipe */ total: number; crit: boolean; combo: number; rarity: Rarity; ricochet: number; doc: Doc }
+  impact: { quality: Quality; gain: number; people: number; /** gente do clique somada à da equipe; 0 com a fila travada */ total: number; crit: boolean; combo: number; rarity: Rarity; ricochet: number; doc: Doc }
   newDoc: Doc
   recarga: Insumo                        // começou a molhar o carimbo ou a pegar um maço
   faltou: Insumo                         // tentou carimbar sem tinta ou sem papel
@@ -63,13 +67,15 @@ export interface GameEvents {
   chegou: { upgrade: Upgrade; mais: number } // melhoria apareceu na sala
   denied: undefined                      // tentou comprar sem dinheiro
   eventStart: EventKind
-  eventEnd: { kind: EventKind; won: boolean; gain: number }
+  eventEnd: { kind: EventKind; won: boolean; gain: number; people: number }
+  eventHit: { kind: EventKind; hits: number; need: number } // acertou um alvo de fura-fila, ventania ou telefone
   systemHit: { hits: number; need: number }
   bossStart: undefined
-  bossHit: { damage: number; hp: number; question: string }
+  bossHit: { damage: number; hp: number; question: string; /** quem respondeu foi a equipe */ ajuda?: boolean }
   bossEnd: { won: boolean; gain: number }
   milestone: { served: number; text: string }
   demoEnd: undefined
+  carimboFinal: undefined                // o “VOLTE AMANHÃ” bateu na tela
   abertura: number                       // entrou a legenda n do prólogo
   ui: 'click' | 'open' | 'close'
 }

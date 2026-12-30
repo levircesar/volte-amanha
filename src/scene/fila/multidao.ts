@@ -2,15 +2,16 @@ import { BoxGeometry, CircleGeometry, Color, Group, InstancedBufferAttribute, In
 import type { BufferGeometry } from 'three'
 import { CHAO, Montador, caixa, capsula, cilindro, esfera, liberarTudo, sorteio } from './geo.ts'
 import type { Peca } from './geo.ts'
+import { visitanteDaSenha } from '../../game/engine.ts'
 import { entrada } from '../../game/abertura.ts'
 import { DETALHADOS, lugar, lugaresMax } from './caminho.ts'
 import type { Ponto } from './caminho.ts'
-import { NA_CABECA, TODOS, malhaAcessorio, tem } from './acessorios.ts'
+import { TODOS, malhaAcessorio, tem } from './acessorios.ts'
 import type { Acessorio } from './acessorios.ts'
 import { texHalo } from './texturas.ts'
 
 /** Os primeiros têm corpo inteiro; os demais ficam na névoa, com poucos polígonos e 1 quadro em 4. */
-const VARIANTES = 3, POR = 40, N = POR * VARIANTES, LONGE = Math.min(192, lugaresMax - DETALHADOS - N - 8)
+const VARIANTES = 3, POR = 26, N = POR * VARIANTES, LONGE = Math.max(0, Math.min(150, lugaresMax - DETALHADOS - N - 8))
 const CAMISA = 1, PELE = 2, CABELO = 3, CALCA = 4
 const CAMISAS = ['#e2567a', '#3f8fc4', '#ffc93c', '#5fae72', '#e0672f', '#8a63b8', '#f3e6c8', '#d8322a', '#2f9c95', '#24469c', '#f09ab0', '#a5c24a']
 const PELES = ['#f2c9a1', '#e0a878', '#c98b5c', '#a96a42', '#7d4a2d', '#5a3422'], CABELOS = ['#2b2118', '#4a2f1d', '#7a4a26', '#d9d3c7', '#b5753a', '#1c1a1e', '#a9a39a']
@@ -67,8 +68,8 @@ function material() {
 export type Fuga = 'caixa' | 'pamonha' | 'ovni' | 'atendido'
 /** Onde o disco voador para, em x e z. */
 export const DISCO = { x: 0.25, z: -4.7 }
-export interface Multidao extends Peca { avancar(n: number): void; onda(): void; pulo(): void; vestir(l: Record<string, number>): void; fugir(tipo: Fuga, quantos?: number): void; atualizar(dt: number, t: number, calmo: boolean, recuo: number, corredor: number, /** relógio do prólogo; 99 = todos já entraram */ abertura?: number): void }
-export function criarMultidao(): Multidao {
+export interface Multidao extends Peca { /** a senha que está no guichê: a multidão anda junto com a frente */ chegar(senha: number): void; onda(): void; pulo(): void; vestir(l: Record<string, number>): void; fugir(tipo: Fuga, quantos?: number): void; atualizar(dt: number, t: number, calmo: boolean, recuo: number, corredor: number, /** relógio do prólogo; 99 = todos já entraram */ abertura?: number): void }
+export function criarMultidao(senha0: number): Multidao {
   const g = new Group(); g.name = 'multidao'
   const r = sorteio(1234), c = new Color(), mat = material(), malhas: InstancedMesh[] = []
   const criar = (geo: BufferGeometry, n: number) => {
@@ -86,14 +87,24 @@ export function criarMultidao(): Multidao {
   sombras.frustumCulled = false; g.add(sombras)
 
   const pos = new Float32Array(N), alt = new Float32Array(N), fase = new Float32Array(N), lx = new Float32Array(N), lz = new Float32Array(N), giro = new Float32Array(N)
-  for (let j = 0; j < N; j++) { pos[j] = DETALHADOS + j; alt[j] = 0.86 + r() * 0.2; fase[j] = r() * 6.28; lx[j] = (r() - 0.5) * 0.16; lz[j] = (r() - 0.5) * 0.16; giro[j] = (r() - 0.5) * 0.7 }
+  for (let j = 0; j < N; j++) { pos[j] = DETALHADOS + j; alt[j] = 0.92 + r() * 0.13; fase[j] = r() * 6.28; lx[j] = (r() - 0.5) * 0.06; lz[j] = (r() - 0.5) * 0.06; giro[j] = (r() - 0.5) * 0.24 }
   const pt: Ponto = { x: 0, z: 0, rumo: 0 }, ms = sombras.instanceMatrix.array
   const acess = {} as Record<Acessorio, InstancedMesh>, usa: (InstancedMesh | null)[][] = Array.from({ length: N }, () => [])
   for (const a of TODOS) g.add(acess[a] = malhaAcessorio(a, N))
-  const pele = malhas.map(m => (m.geometry.getAttribute('iPele').array as Float32Array).slice()), verde = new Color('#6fcf5f')
   const fuga: (Fuga | null)[] = Array(N).fill(null), ft = new Float32Array(N), fx0 = new Float32Array(N), fz0 = new Float32Array(N), nasce = new Float32Array(N).fill(1)
   let festa = 0, vidaAlvo = 0.2
-  let cabeca = 0, frente = -1e3, susto = 0, quadro = -1, atraso = 0
+  let vez = senha0, cabeca = 0, frente = -1e3, susto = 0, quadro = -1
+
+  const senhaDe = (j: number) => vez + DETALHADOS + (j - cabeca + N) % N
+  /** Roupa, pele e cabelo de quem tem a senha: ao passar para a parte detalhada da fila, é a mesma pessoa. */
+  const vestirSenha = (j: number) => {
+    const s = visitanteDaSenha(senhaDe(j)), v = j % VARIANTES, k = Math.floor(j / VARIANTES) * 3, geo = malhas[v]!.geometry
+    for (const [nome, cor] of [['iCamisa', s.shirt], ['iPele', s.skin], ['iCabelo', s.hair]] as const) { const at = geo.getAttribute(nome); c.set(cor).toArray(at.array, k); at.needsUpdate = true }
+    usa[j] = senhaDe(j) % 7 === 3 ? gosto(Math.floor(senhaDe(j) / 7)) : []
+  }
+  /** Um enfeite por pessoa, e só em uma de cada sete: mais que isso a fila vira bagunça. */
+  let enfeites: InstancedMesh[] = []
+  const gosto = (n: number) => enfeites.length ? [enfeites[n % enfeites.length]!] : []
 
   /** Grava a matriz de uma pessoa: giro em Y, altura e uma leve inclinação. */
   const gravar = (a: { [n: number]: number }, k: number, rumo: number, h: number, sy: number, incl: number, x: number, y: number, z: number) => {
@@ -104,29 +115,24 @@ export function criarMultidao(): Multidao {
 
   return {
     objeto: g,
-    avancar(n) { cabeca = (cabeca + n) % N; atraso = Math.min(6, atraso + n) },
+    chegar(senha) {
+      const n = senha - vez; vez = senha; if (!n) return
+      if (n < 0 || n > 4) { for (let j = 0; j < N; j++) vestirSenha(j); return } // partida nova: troca a fila toda
+      cabeca = (cabeca + n) % N; for (let i = 1; i <= n; i++) vestirSenha((cabeca - i + N) % N) // quem passou para a frente reaparece no fim, com outra senha
+    },
     onda() { frente = -4 },
     pulo() { susto = 1 },
     vestir(l) {
-      const chapeus = NA_CABECA.filter(a => tem(l, a)), niveis = Object.values(l).reduce((a, b) => a + b, 0)
+      const niveis = Object.values(l).reduce((a, b) => a + b, 0)
       vidaAlvo = Math.min(1, 0.2 + niveis / 22); festa = tem(l, 'oculos') ? 1 : 0; VIVO.arco.value = l.arcoiris ? 0.85 : 0
+      enfeites = TODOS.filter(a => tem(l, a)).map(a => acess[a])
       for (const a of TODOS) { acess[a].visible = tem(l, a); acess[a].instanceMatrix.array.fill(0); acess[a].instanceMatrix.needsUpdate = true }
-      for (let j = 0; j < N; j++) {
-        const u: (InstancedMesh | null)[] = usa[j] = [], h = (j * 7 + 3) % 11
-        const cab = chapeus.length && h < 9 ? chapeus[(j * 5 + (j >> 2)) % chapeus.length]! : null
-        if (cab) u.push(acess[cab])
-        if (tem(l, 'chuva') && j % 5 === 1) u.push(acess.chuva)
-        if (tem(l, 'cafe') && j % 3 === 0) u.push(acess.cafe)
-        if (tem(l, 'cao') && j % 8 === 4) u.push(acess.cao)
-        const v = j % VARIANTES, k = Math.floor(j / VARIANTES) * 3, at = malhas[v]!.geometry.getAttribute('iPele')
-        if (cab === 'antenas') verde.toArray(at.array, k); else for (let i = 0; i < 3; i++) at.array[k + i] = pele[v]![k + i]!
-        at.needsUpdate = true
-      }
+      for (let j = 0; j < N; j++) vestirSenha(j)
     },
     fugir(tipo, quantos) {
       let n = quantos ?? (tipo === 'ovni' ? 6 : 14)
       for (let i = 0; i < 40 && n > 0; i++) {
-        const j = (cabeca + 2 + i) % N
+        const j = (cabeca + 6 + i) % N
         if (fuga[j] || nasce[j]! < 1 || (i * 7 + cabeca) % 5 > 2 && tipo !== 'atendido') continue
         lugar(pos[j]!, 0, pt); fuga[j] = tipo; fx0[j] = pt.x + lx[j]!; fz0[j] = pt.z + lz[j]!; n--
         ft[j] = tipo === 'pamonha' ? -0.35 - (fx0[j]! + 3) * 0.13 : tipo === 'ovni' ? -0.35 - n * 0.08 : -Math.random() * (tipo === 'atendido' ? 0.12 : 0.3)
@@ -135,7 +141,7 @@ export function criarMultidao(): Multidao {
     atualizar(dt, t, calmo, recuo, corredor, abertura = 99) {
       const amp = calmo ? 0.3 : 1
       VIVO.hora.value = t; VIVO.vida.value += (vidaAlvo - VIVO.vida.value) * (1 - Math.exp(-dt * 1.5))
-      quadro = (quadro + 1) % 4; atraso *= Math.exp(-1.6 * dt)
+      quadro = (quadro + 1) % 4;
       if (frente > -100) { frente += dt * 42; if (frente > N + LONGE + 20) frente = -1e3 }
       susto = Math.max(0, susto - dt * 3.5)
       for (let j = 0; j < N; j++) {
@@ -146,13 +152,13 @@ export function criarMultidao(): Multidao {
         p -= falta * (1 - Math.exp(-dt * 7 / (1 + alvo * 0.025))) // quem está atrás percebe depois
         pos[j] = p
         lugar(p + recuo, corredor, pt)
-        const f = fase[j]!, h = alt[j]!, o = (frente - alvo) / 7
+        const f = fase[j]!, solta = Math.min(1, ordem / 8), h = 1 + (alt[j]! - 1) * solta, o = (frente - alvo) / 7
         let y = Math.abs(Math.sin(p * PI)) * 0.06 * Math.min(1, falta * 4) * amp
         if (o > -1 && o < 1) y += (0.5 + 0.5 * Math.cos(o * PI)) * 0.2 * amp
         y += Math.sin(susto * PI) * 0.04 * amp * Math.max(0, 1 - alvo / 60)
-        if (festa) y += Math.abs(Math.sin(t * 5 + alvo * 0.5)) * 0.07 * amp // a fila vira trenzinho de sexta
-        const sy0 = h * (1 + Math.sin(t * 2 + f) * 0.012 * amp + y * 0.25), rumo0 = pt.rumo * 0.6 + giro[j]! + Math.sin(t * 0.35 + f * 3) * 0.22 * amp
-        let x = pt.x + lx[j]! + festa * Math.sin(t * 2.5 + alvo * 0.5) * 0.07 * amp, z = pt.z + lz[j]!, rumo = rumo0, tam = 1, incl = Math.sin(t * 0.8 + f) * 0.03 * amp
+        if (festa) y += Math.abs(Math.sin(t * 5 + alvo * 0.5)) * 0.04 * amp // a fila vira trenzinho de sexta
+        const sy0 = h * (1 + Math.sin(t * 2 + f) * 0.012 * amp + y * 0.25), rumo0 = pt.rumo * 0.75 + giro[j]! * solta + Math.sin(t * 0.35 + f * 3) * 0.1 * amp
+        let x = pt.x + lx[j]! * solta + festa * Math.sin(t * 2.5 + alvo * 0.5) * 0.07 * amp, z = pt.z + lz[j]! * solta, rumo = rumo0, tam = 1, incl = Math.sin(t * 0.8 + f) * 0.03 * amp
         const tipo = fuga[j]
         if (tipo) {
           const k = ft[j]! += dt
@@ -175,13 +181,14 @@ export function criarMultidao(): Multidao {
         }
         const sy = sy0 * tam, q = ordem * 16, e = Math.max(0, 1 - y * 1.5) * tam, mm = malhas[j % VARIANTES]!.instanceMatrix.array, mk = Math.floor(j / VARIANTES) * 16
         gravar(mm, mk, rumo, h * tam, sy, incl, x, y, z)
+        for (const a of enfeites) a.instanceMatrix.array[j * 16] = a.instanceMatrix.array[j * 16 + 5] = a.instanceMatrix.array[j * 16 + 10] = a.instanceMatrix.array[j * 16 + 8] = a.instanceMatrix.array[j * 16 + 2] = a.instanceMatrix.array[j * 16 + 4] = 0
         for (const a of usa[j]!) if (a) { const aa = a.instanceMatrix.array; for (let i = 0; i < 16; i++) aa[j * 16 + i] = mm[mk + i]! }
         ms[q] = e; ms[q + 5] = 1; ms[q + 10] = e; ms[q + 12] = x; ms[q + 13] = CHAO + 0.006; ms[q + 14] = z; ms[q + 15] = 1
       }
       if (quadro === 0) {
         for (let i = 0; i < LONGE; i++) {
           const j = i % N, s = DETALHADOS + N + i, h = alt[j]! * (abertura > 16.2 + i * 0.012 ? 1 : 0), o = (frente - s) / 7
-          lugar(s + atraso + recuo, corredor, pt)
+          lugar(s + recuo, corredor, pt)
           gravar(vultos.instanceMatrix.array, i * 16, pt.rumo * 0.6 + giro[j]!, h, h, Math.sin(t * 0.8 + fase[j]!) * 0.03 * amp, pt.x + lx[j]!, o > -1 && o < 1 ? (0.5 + 0.5 * Math.cos(o * PI)) * 0.2 * amp : 0, pt.z + lz[j]!)
         }
         vultos.instanceMatrix.needsUpdate = true

@@ -1,5 +1,5 @@
 import type { Effect, Poder, Stat, Upgrade } from '../../game/types.ts'
-import { BASE_STATS, CHARGE_SECONDS, COOLDOWN_SECONDS, PODERES, RECARGA_SECONDS, computeStats, levaPoder, porClique } from '../../game/engine.ts'
+import { SAIDA_CHEFE, BASE_STATS, CHARGE_SECONDS, COOLDOWN_SECONDS, PODERES, RECARGA_SECONDS, computeStats, levaPoder, porClique } from '../../game/engine.ts'
 
 const num = (n: number, casas = 1) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas })
 const sinal = (n: number, casas = 1) => (n < 0 ? '−' : '+') + num(Math.abs(n), casas)
@@ -33,6 +33,10 @@ const INFO: Record<Stat, Info> = {
   freshStamps: { nome: 'Tinta fresca', de: 'de tinta fresca', em: 'na tinta fresca', soma: v => `${sinal(v)} carimbadas em dobro ao molhar com a tinta no fim`, valor: v => num(v) },
   paperMax: { nome: 'Maço', de: 'de papel no maço', em: 'no papel do maço', soma: v => `${sinal(v)} papéis por maço`, valor: v => num(v) },
   paperSpeed: { nome: 'Pegar papel', de: 'de velocidade para pegar papel', em: 'na velocidade para pegar papel', valor: v => num(RECARGA_SECONDS / v, 2) + ' s' },
+  packPrize: { nome: 'Prêmio do maço', de: 'de prêmio por maço', em: 'no prêmio do maço', valor: v => '×' + num(v, 2) },
+  bossQuestions: { nome: 'Perguntas do Seu Osvaldo', de: 'de perguntas do Seu Osvaldo', em: 'nas perguntas do Seu Osvaldo', valor: v => pct(v).replace('+', '') },
+  bossExit: { nome: 'Despedida do Seu Osvaldo', de: 'de pressa para o Seu Osvaldo ir embora', em: 'na pressa do Seu Osvaldo para ir embora', valor: v => num(SAIDA_CHEFE / v, 1) + ' s' },
+  bossHelp: { nome: 'Respostas da equipe', de: 'de respostas da equipe', em: 'nas respostas da equipe', soma: v => `A equipe responde ${num(v * 100)}% das perguntas dele por segundo`, valor: v => num(v * 100) + '%/s' },
   frenzyTime: { nome: 'Sexta 16h59', de: 'de duração da Sexta 16h59', em: 'na duração da Sexta 16h59', soma: v => `${sinal(v)} s de Sexta 16h59`, valor: v => num(v) + ' s' },
   eventRate: { nome: 'Frequência de eventos', de: 'de frequência de eventos', em: 'na frequência de eventos', valor: v => '×' + num(v, 2) },
 }

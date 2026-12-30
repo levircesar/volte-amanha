@@ -70,6 +70,26 @@ const CENAS: Record<string, () => Cena> = {
       voce.cranio.rotation.x = triste * 0.5; voce.corpo.position.y = calmo ? 0 : (1 - triste) * Math.abs(Math.sin(t * 3)) * 0.05; voce.corpo.rotation.x = triste * 0.1
     })
   },
+  papel() {
+    const p = new Palco(), voce = p.pessoa(VOCE, [0, 0, 0.1])
+    // paredões de processo carimbado dos dois lados; no meio, a prateleira vazia
+    for (const l of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const m = new Montador(), n = 26 - i * 6
+      for (let k = 0; k < n; k++) m.add(caixa(0.5, 0.055, 0.38, 0.008), k % 6 === 2 ? OURO : k % 9 === 4 ? '#5bb0d8' : CREME, [Math.sin(k * 2.7 + i) * 0.035, 0.03 + k * 0.06, Math.cos(k * 1.9) * 0.02], [0, Math.sin(k * 5.1 + i) * 0.12, 0])
+      const o = p.por(m); o.position.set(l * (1.65 - i * 0.42), 0, -0.55 + i * 0.32)
+    }
+    const m = new Montador(); for (const y of [0.5, 1.05, 1.6]) m.add(caixa(1.1, 0.05, 0.36, 0.01), MAD, [0, y, -1.15]); for (const l of [-1, 1]) m.add(caixa(0.06, 1.75, 0.36, 0.01), MAD, [l * 0.55, 0.87, -1.15]); p.por(m)
+    p.objeto.add(placaMesh({ t: 'PAPEL EM BRANCO', w: 0.95, h: 0.2, p: [0, 1.82, -0.95], fundo: OURO }))
+    const folha = p.grupo([0, 0, 0]); p.por(new Montador().add(caixa(0.3, 0.4, 0.01), CREME).add(caixa(0.2, 0.09, 0.016), VERM, [0, 0, 0], [0, 0, 0.18]), folha)
+    const aviso = p.grupo([0, 1.02, 0.5]); aviso.add(placaMesh({ t: 'ACABOU|O PAPEL', w: 1.2, h: 0.5, p: [0, 0, 0], fundo: '#c49a63' }))
+    const chuva = p.confete(26, 3)
+    return p.fim((t, calmo) => {
+      const cai = trecho(t, 1.5, 5.6), vazio = suave(trecho(t, 6, 6.8)), fim = suave(trecho(t, 8.5, 9)); if (t < 8.4) chuva(t, 0.5)
+      folha.visible = t < 6; folha.position.set(Math.sin(cai * 9) * 0.35, 2.9 - cai * 1.95, 0.5); folha.rotation.set(Math.sin(cai * 14) * 0.5, 0, Math.sin(cai * 9) * 0.4)
+      voce.bracoD.rotation.x = -0.4 - (1 - vazio) * 1.1 - fim * 0.7; voce.bracoE.rotation.x = -0.4 - (1 - vazio) * 1.1 - fim * 0.7; voce.cranio.rotation.y = calmo ? 0 : Math.sin(t * 2.2) * 0.6 * vazio * (1 - fim); voce.cranio.rotation.x = -0.3 * (1 - cai) + fim * 0.3
+      aparece(aviso, t, 8.5, 0.3)
+    })
+  },
   fila() {
     const p = new Palco()
     p.por(new Montador().add(caixa(1.5, 0.42, 0.8, 0.04), MAD, [0, 0.21, -0.3]).add(caixa(1.6, 0.06, 0.9, 0.02), ESC, [0, 0.45, -0.3]).add(caixa(1.6, 0.06, 0.9, 0.02), OURO, [0, 1.92, -0.3]))
@@ -179,7 +199,7 @@ const CENAS: Record<string, () => Cena> = {
     const coroa = p.grupo([0, 1.52, 0], pc), k = new Montador().add(cilindro(0.3, 0.28, 0.14, 24), OURO); for (let i = 0; i < 6; i++) k.add(cilindro(0.004, 0.07, 0.17, 8), OURO, [Math.cos(i * PI / 3) * 0.25, 0.14, Math.sin(i * PI / 3) * 0.25]); p.por(k, coroa)
     const voce = p.pessoa(VOCE, [-1.0, 0, 0.75], PI - 0.95), senha = p.grupo([0.98, 0.55, 0.85]); senha.add(placaMesh({ t: 'SENHA|0000001', w: 0.72, h: 0.42, p: [0, 0, 0], fundo: '#123524', cor: '#8dffa6' }))
     voce.raiz.scale.setScalar(0.8); void tela
-    return p.fim((t, calmo) => { const pisca = t % 3 < 0.12; olhos.scale.y = pisca ? 0.1 : 1; olhos.position.x = Math.sin(t * 0.7) * 0.08; boca.scale.set(t < 9 && Math.sin(t * 13) > 0 ? 0.6 : 1, 1, 1); pc.position.y = calmo ? 0 : Math.abs(Math.sin(t * 2)) * 0.03; aparece(coroa, t, 4.6); bracos[1]!.rotation.z = t > 4 ? -0.2 : 0; bracos[0]!.rotation.x = -suave(trecho(t, 7, 7.6)) * 1.4; bracos[1]!.rotation.x = -suave(trecho(t, 4, 4.4)) * 2.6; aparece(senha, t, 8.4); voce.cranio.rotation.x = -0.25; voce.bracoD.rotation.x = -0.1 - suave(trecho(t, 8.4, 9)) * 1.1 })
+    return p.fim((t, calmo) => { const pisca = t % 3 < 0.12 || t > 8.7; boca.visible = t < 8.7; olhos.scale.y = pisca ? 0.1 : 1; olhos.position.x = Math.sin(t * 0.7) * 0.08; boca.scale.set(t < 9 && Math.sin(t * 13) > 0 ? 0.6 : 1, 1, 1); pc.position.y = calmo ? 0 : Math.abs(Math.sin(t * 2)) * 0.03; aparece(coroa, t, 4.6); bracos[1]!.rotation.z = t > 4 ? -0.2 : 0; bracos[0]!.rotation.x = -suave(trecho(t, 7, 7.6)) * 1.4; bracos[1]!.rotation.x = -suave(trecho(t, 4, 4.4)) * 2.6; aparece(senha, t, 6.2); voce.cranio.rotation.x = -0.25; voce.bracoD.rotation.x = -0.1 - suave(trecho(t, 6.2, 6.8)) * 1.1 })
   },
   caramelo() {
     const p = new Palco(), c = cachorro(p, true)
@@ -198,7 +218,7 @@ const CENAS: Record<string, () => Cena> = {
     const g = p.grupo([0, 0.08, 0.75]); p.por(new Montador().add(caixa(1.2, 0.5, 0.35, 0.03), MAD, [0, 0.25, 0]).add(caixa(1.32, 0.05, 0.45, 0.02), '#7d4a27', [0, 0.52, 0]), g); g.add(placaMesh({ t: 'RETIRE UMA SENHA', w: 1.06, h: 0.26, p: [0, 0.27, 0.18], fundo: OURO }))
     return p.fim((t, calmo) => { nucleo.scale.setScalar(1 + Math.sin(t * 2) * 0.03); aneis.forEach((o, i) => { o.rotation.z = calmo ? 0 : t * (0.5 - i * 0.12); o.rotation.y = Math.sin(t * 0.3 + i) * 0.12 }); void est
       papeis.forEach(o => { const f = o.userData.f as number, k = (t * (calmo ? 0.03 : 0.11) + f) % 1, r = 2.2 * (1 - k) ** 0.7 + 0.35, a = f * 40 + k * 9; o.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.45 + (1 - k) * Math.sin(f * 30) * 0.5, Math.sin(a) * 0.6 + 0.2); o.rotation.set(a, t + f * 5, a * 0.5); o.scale.setScalar(Math.min(1, (1 - k) * 3)) })
-      aparece(g, t, 8.4); if (t > 9 && !calmo) g.position.y = 0.08 + Math.sin(t * 1.5) * 0.03 })
+      aparece(g, t, 5.9); if (t > 6.5 && !calmo) g.position.y = 0.08 + Math.sin(t * 1.5) * 0.03 })
   },
 }
 export const criarCena = (id: string) => (CENAS[id] ?? CENAS.padrao!)()

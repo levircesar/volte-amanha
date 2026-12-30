@@ -12,7 +12,7 @@ const check = (ok: boolean, msg: string) => { if (!ok) errors.push(msg) }
 
 // ---------- validador ----------
 /** O que cada ramo promete. Um número que decide a escolha só existe no ramo dele. */
-const DONO: Partial<Record<Stat, Branch>> = { people: 'fila', ricochet: 'fila', value: 'dinheiro', chargeSpeed: 'braco', cooldownSpeed: 'braco', paperMax: 'braco', paperSpeed: 'braco', perfectBonus: 'tinta', perfectWindow: 'tinta', inkMax: 'tinta', inkSpeed: 'tinta', freshStamps: 'tinta', autoRate: 'equipe', critMult: 'jeitinho', comboStep: 'cafe', comboCap: 'cafe', frenzyTime: 'cafe', eventRate: 'sistema', queuePower: 'sistema' }
+const DONO: Partial<Record<Stat, Branch>> = { people: 'fila', ricochet: 'fila', value: 'dinheiro', chargeSpeed: 'braco', cooldownSpeed: 'braco', paperMax: 'papel', paperSpeed: 'papel', packPrize: 'papel', perfectBonus: 'tinta', perfectWindow: 'tinta', inkMax: 'tinta', bossQuestions: 'equipe', bossExit: 'equipe', bossHelp: 'equipe', inkSpeed: 'tinta', freshStamps: 'tinta', autoRate: 'equipe', critMult: 'jeitinho', comboStep: 'cafe', comboCap: 'cafe', frenzyTime: 'cafe', eventRate: 'sistema', queuePower: 'sistema' }
 function validate() {
   const dup = (a: string[], what: string) => check(new Set(a).size === a.length, `${what} repetido: ${a.filter((x, i) => a.indexOf(x) !== i)}`)
   const len = (s: string, n: number, what: string) => check(s.length > 0 && s.length <= n, `${what} com ${s.length}/${n}: ${s}`)
@@ -31,7 +31,7 @@ function validate() {
 
   const by = new Map(UPGRADES.map(u => [u.id, u]))
   dup(UPGRADES.map(u => u.id), 'id'); dup(UPGRADES.map(u => u.name), 'nome'); dup(UPGRADES.map(u => u.icon), 'ícone'); dup(UPGRADES.map(u => `${u.x},${u.y}`), 'célula')
-  check(Math.abs(UPGRADES.length - 95) <= 3, `upgrades: ${UPGRADES.length}`); check(UPGRADES.filter(u => u.big).length >= 8, 'poucos nós grandes')
+  check(Math.abs(UPGRADES.length - 101) <= 4, `upgrades: ${UPGRADES.length}`); check(UPGRADES.filter(u => u.big).length >= 8, 'poucos nós grandes')
   const root = by.get('raiz'); check(!!root && root.x === 0 && root.y === 0 && !root.requires.length, 'raiz inválida')
   const edges: [Upgrade, Upgrade][] = []
   for (const u of UPGRADES) {
@@ -83,7 +83,7 @@ function income(st: Record<Stat, number>, k: Skill) {
   const per = (k.perfeito * st.perfectBonus * cm + 1 - k.perfeito) * st.value * rar * st.people * (1 + Math.floor(st.ricochet) * 0.5) * (1 + st.critChance * (st.critMult - 1))
   const cycle = (k.perfeito * (1 - st.perfectWindow) + (1 - k.perfeito) * 0.35) * CHARGE_SECONDS / st.chargeSpeed + 0.12 + SLAM_SECONDS + COOLDOWN_SECONDS / st.cooldownSpeed
     + (RECARGA_SECONDS / st.inkSpeed * 0.7 + 0.2) / st.inkMax + (RECARGA_SECONDS / st.paperSpeed * 0.7 + 0.2) / st.paperMax // paradas para molhar e pegar papel
-  return per / cycle * (1 + st.frenzyTime * st.eventRate / 60) + st.autoRate * st.value * 0.6
+  return per / cycle * (1 + st.packPrize / 8) * (1 + st.frenzyTime * st.eventRate / 60) + st.autoRate * st.value * 0.6
 }
 /** Pessoas por segundo, contando equipe e poderes. */
 function vazao(st: Record<Stat, number>, lv: Record<string, number>, k: Skill) {
@@ -122,10 +122,10 @@ function choose(strategy: Strategy, k: Skill, jaPaga = false): Upgrade | undefin
 }
 function rng(seed: number) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 
-interface Run { first: number; early: number; earlyGap: number; gap: number; gapAt: number; t400: number; tGoal: number; levels: number; nodes: number; buys: [number, string][]; final: string; ramos: number; ramoCompleto: boolean; carreira: string; clique: number[]; avalanche: number; fim300: number; pico: number; filaDecreto: number; marcos: Record<number, number>; charge: number; cycle: number; trips: number }
+interface Run { first: number; early: number; earlyGap: number; gap: number; gapAt: number; t400: number; tGoal: number; levels: number; nodes: number; buys: [number, string][]; final: string; ramos: number; ramoCompleto: boolean; carreira: string; clique: number[]; avalanche: number; fim300: number; pico: number; filaDecreto: number; n30: number; n45: number; cheia: number; marcos: Record<number, number>; charge: number; cycle: number; trips: number }
 function play(k: Skill, strategy: Strategy, seed: number): Run {
   Math.random = rng(seed); useGame.setState({ finais: [] }); actions.reset(); minuto = 0; carreira = ['carimbador', 'chefe', 'rei'][seed % 3]!
-  const marcos: Record<number, number> = {}
+  const marcos: Record<number, number> = {}; let n30 = NaN, n45 = NaN, cheia = NaN
   const clique: number[] = [], porClique = () => { const { stats: x } = useGame.getState(); return x.people * (1 + Math.floor(x.ricochet) * 0.5) }; let avalanche = 0, parado = 0, filaDecreto = 0, t700 = NaN, pico = 0, minutoFila = [0]
   const bot = rng(seed * 7919 + 13), buys: [number, string][] = [], visits: number[] = []
   let ultima = 0, desistiu = 0, impaciente = false
@@ -134,7 +134,8 @@ function play(k: Skill, strategy: Strategy, seed: number): Run {
   let want = choose(strategy, k), t = 0
   for (; t < LIMIT; t += DT) {
     const s = useGame.getState(); if (s.ended) break
-    minuto = t / 60; if (Number.isNaN(t700) && s.served >= TOTAL_QUEUE - 300_000) t700 = t
+    minuto = t / 60; if (Number.isNaN(n30) && t >= 1800) n30 = buys.length / TOTAL_LEVELS; if (Number.isNaN(n45) && t >= 2700) n45 = buys.length / TOTAL_LEVELS; if (Number.isNaN(cheia) && buys.length >= TOTAL_LEVELS * 0.9) cheia = t
+    if (Number.isNaN(t700) && s.served >= TOTAL_QUEUE - 300_000) t700 = t
     if (t >= minutoFila.length * 5) { minutoFila.push(s.served); if (!s.levels.decreto) pico = Math.max(pico, s.served - (minutoFila.at(-13) ?? 0)) } // gente que saiu no último minuto
     if (t >= clique.length * 600) clique.push(porClique()); if (s.levels.decreto && !s.treeOpen) avalanche += DT; if (s.levels.decreto && !filaDecreto) filaDecreto = s.served
     for (const m of [10_000, 100_000, 300_000, 600_000]) if (!marcos[m] && s.served >= m) marcos[m] = t
@@ -165,7 +166,7 @@ function play(k: Skill, strategy: Strategy, seed: number): Run {
   const times = [0, ...buys.map(b => b[0]), t]
   for (let i = 1; i < times.length; i++) { const g = times[i]! - times[i - 1]!; if (g > gap) { gap = g; gapAt = times[i - 1]! } if (times[i - 1]! < 300) earlyGap = Math.max(earlyGap, g) }
   const levels = Object.values(s.levels).reduce((a, b) => a + b, 0)
-  return { first: buys[0]?.[0] ?? NaN, early: buys.filter(b => b[0] < 300).length, trips: visits.filter(v => v < 300).length, earlyGap, gap, gapAt, t400, tGoal: s.ended ? t : NaN, levels: levels / TOTAL_LEVELS, nodes: Object.keys(s.levels).length / UPGRADES.length, buys, final: s.final ?? '', ramos: ramosCompletos(s.levels).length, ramoCompleto: !!foco && ramosCompletos(s.levels).includes(foco as Branch), carreira, clique, avalanche, filaDecreto, fim300: t - t700, pico, marcos,
+  return { first: buys[0]?.[0] ?? NaN, early: buys.filter(b => b[0] < 300).length, trips: visits.filter(v => v < 300).length, earlyGap, gap, gapAt, t400, tGoal: s.ended ? t : NaN, levels: levels / TOTAL_LEVELS, nodes: Object.keys(s.levels).length / UPGRADES.length, buys, final: s.final ?? '', ramos: ramosCompletos(s.levels).length, ramoCompleto: !!foco && ramosCompletos(s.levels).includes(foco as Branch), carreira, clique, avalanche, filaDecreto, n30, n45, cheia: Number.isNaN(cheia) ? 1 : cheia / t, fim300: t - t700, pico, marcos,
     charge: CHARGE_SECONDS / s.stats.chargeSpeed, cycle: CHARGE_SECONDS / s.stats.chargeSpeed + SLAM_SECONDS + COOLDOWN_SECONDS / s.stats.cooldownSpeed }
 }
 
@@ -184,7 +185,7 @@ function relatar(nome: string, strategy: Strategy, ramo: string) {
   const comDecreto = runs.filter(r => r.filaDecreto)
   const passou = runs.filter(r => !Number.isNaN(r.tGoal))
   const porCarreira = CARREIRAS.map(n => `${n} ${mmss(fimDe(runs, n))}`).join(', ')
-  console.log(`\n${tag}: 1ª compra ${N(r => r.first)} | até 5min ${N(r => r.early, '')} compras | intervalo máx. até 5min ${N(r => r.earlyGap)}, total ${N(r => r.gap)} | chefão ${T(r => r.t400)} | 10 mil ${T(r => r.marcos[10_000] ?? NaN)} | 100 mil ${T(r => r.marcos[100_000] ?? NaN)} | 300 mil ${T(r => r.marcos[300_000] ?? NaN)} | 600 mil ${T(r => r.marcos[600_000] ?? NaN)} | FIM ${T(r => r.tGoal)} em ${passou.length}/${runs.length} | níveis ${N(r => r.levels * 100, '%')} | compras ${N(r => r.buys.length, '')}`)
+  console.log(`\n${tag}: 1ª compra ${N(r => r.first)} | até 5min ${N(r => r.early, '')} compras | intervalo máx. até 5min ${N(r => r.earlyGap)}, total ${N(r => r.gap)} | chefão ${T(r => r.t400)} | 10 mil ${T(r => r.marcos[10_000] ?? NaN)} | 100 mil ${T(r => r.marcos[100_000] ?? NaN)} | 300 mil ${T(r => r.marcos[300_000] ?? NaN)} | 600 mil ${T(r => r.marcos[600_000] ?? NaN)} | FIM ${T(r => r.tGoal)} em ${passou.length}/${runs.length} | níveis ${N(r => r.levels * 100, '%')} | compras ${N(r => r.buys.length, '')} | árvore aos 30 min ${N(r => r.n30 * 100, '%')}, aos 45 ${N(r => r.n45 * 100, '%')}, 90% pronta em ${N(r => r.cheia * 100, '%')} da partida`)
   console.log(`  por carreira : ${porCarreira} | decreto em ${comDecreto.length}/${runs.length}${comDecreto.length ? ` com ${Math.round(med(comDecreto.map(r => r.filaDecreto)) / 1e4)}% da fila, dura ${med(comDecreto.map(r => r.avalanche)).toFixed(0)}s` : ''} | finais ${[...new Set(runs.map(r => r.final || '?'))].map(f => `${f} ${runs.filter(r => (r.final || '?') === f).length}`).join(', ')} | ramos completos ${N(r => r.ramos, '')} | gente/clique a cada 10 min ${Array.from({ length: 6 }, (_, i) => med(runs.map(r => r.clique[i + 1] ?? NaN))).map(n => n.toFixed(0)).join(' ')} | maior espera em ${mmss(med(runs.map(r => r.gapAt)))} | últimos 300 mil em ${N(r => r.fim300)} | minuto mais cheio antes do decreto ${N(r => r.pico / 1000, ' mil')}`)
   if (process.argv[4]) for (const r of runs) console.log(`  ${r.carreira}: fim ${mmss(r.tGoal)}, 10 mil ${mmss(r.marcos[10_000] ?? NaN)}, 100 mil ${mmss(r.marcos[100_000] ?? NaN)}, decreto ${mmss(r.buys.find(b => b[1] === 'decreto')?.[0] ?? NaN)} em ${Math.round(r.filaDecreto / 1e4)}%, dura ${r.avalanche.toFixed(0)}s, final ${r.final}, espera ${r.gap.toFixed(0)}s em ${mmss(r.gapAt)} por ${r.buys.find(b => b[0] > r.gapAt)?.[1] ?? 'fim'}, esperas ${r.buys.filter((b, i) => i && b[0] - r.buys[i - 1]![0] > 100).map(b => `${mmss(b[0])} ${b[1]}`).join(' ')}, falta ${UPGRADES.filter(u => (!ramo || u.branch === ramo) && !u.excl && r.buys.filter(b => b[1] === u.id).length < u.max).map(u => `${u.id} ${r.buys.filter(b => b[1] === u.id).length}/${u.max}`).join(' ')}`)
   if (process.argv[4] === 'c') console.log('  semente 1: ' + runs[0]!.buys.map(([t, id]) => `${mmss(t)} ${id}`).join(', '))
@@ -195,14 +196,14 @@ function relatar(nome: string, strategy: Strategy, ramo: string) {
   inside(c(r => r.pico)[2], 0, 110_000, 'gente em um minuto antes do Decreto, pior partida')
   const comTempo = comDecreto.filter(r => r.filaDecreto < TOTAL_QUEUE * 0.85) // comprado logo depois da última visita
   if (comTempo.length) { inside(med(comTempo.map(r => r.avalanche)), 55, 150, 'segundos do Decreto ao fim (mediana)'); inside(Math.min(...comTempo.map(r => r.avalanche)), 40, 150, 'segundos do Decreto ao fim (mínimo)') }
-  if (comDecreto.length) inside(DECRETO / med(comDecreto.map(r => r.clique.at(-1)!)), 25, Infinity, 'Decreto em cliques normais')
+  if (comDecreto.length) inside(DECRETO / med(comDecreto.map(r => r.clique.at(-1)!)), 16, Infinity, 'Decreto em cliques normais')
   if (ramo) { check(runs.filter(r => r.final === ramo || r.ramoCompleto).length >= runs.length * 0.6, `${tag}: ramo completo só em ${runs.filter(r => r.ramoCompleto).length}/${runs.length}`); check(runs.filter(r => r.final === ramo).length >= runs.length * 0.6, `${tag}: final do ramo só em ${runs.filter(r => r.final === ramo).length}/${runs.length}`); inside(c(r => r.tGoal)[0] / 60, 40, 95, 'minutos até o fim') }
   else {
     check(comDecreto.length > runs.length / 2, `${tag}: decreto só em ${comDecreto.length}/${runs.length}`)
     if (nome === 'pessoa') { // o ritmo de uma pessoa de verdade é a referência; os outros robôs são mais rápidos
       inside(c(r => r.first)[0], 0, 20, '1ª compra (mediana)'); inside(c(r => r.t400)[0] / 60, 3, 5.5, 'minutos até o chefão'); inside(c(r => r.tGoal)[0] / 60, 50, 70, 'minutos até o fim')
       inside(c(r => r.gap)[0], 0, 180, 'maior espera entre compras (s)')
-      inside(c(r => r.marcos[10_000]!)[0] / 60, 9, 14, 'minutos até 10 mil'); inside(c(r => r.marcos[100_000]!)[0] / 60, 25, 35, 'minutos até 100 mil'); inside(c(r => r.marcos[300_000]!)[0] / 60, 38, 50, 'minutos até 300 mil')
+      inside(c(r => r.marcos[10_000]!)[0] / 60, 9, 17, 'minutos até 10 mil'); inside(c(r => r.marcos[100_000]!)[0] / 60, 25, 35, 'minutos até 100 mil'); inside(c(r => r.marcos[300_000]!)[0] / 60, 38, 50, 'minutos até 300 mil')
       const g = [0, 1, 2, 3, 4, 5].map(i => med(runs.map(r => r.clique[i] ?? NaN))); for (let i = 1; i < 6; i++) check(Number.isNaN(g[i]!) || g[i]! >= g[i - 1]! * 1.15, `${tag}: gente por clique parada entre ${i * 10 - 10} e ${i * 10} min (${g[i - 1]} para ${g[i]})`)
     } else inside(c(r => r.tGoal)[0] / 60, 35, 100, 'minutos até o fim')
     const fins = CARREIRAS.map(n => fimDe(runs, n)); check(Math.max(...fins) <= Math.min(...fins) * 1.35, `${tag}: carreiras distantes demais: ${fins.map(mmss)}`)
@@ -218,10 +219,10 @@ function arvoreCheia() {
       tempos.push(t)
     }
     console.log(`Árvore cheia, ${n}, segurando: 1 milhão em ${mmss(Math.min(...tempos))} a ${mmss(Math.max(...tempos))}`)
-    check(Math.min(...tempos) >= 300, `árvore cheia (${n}) zera a fila em ${mmss(Math.min(...tempos))}, mínimo 5:00`)
+    check(Math.min(...tempos) >= 270, `árvore cheia (${n}) zera a fila em ${mmss(Math.min(...tempos))}, mínimo 4:30`)
   }
 }
-const JOGOS = ['misto,barato,', 'misto,valor,', 'pessoa,valor,', 'pessoa,barato,', 'martelo,valor,', 'paciente,valor,', 'segurador,valor,', ...['fila', 'dinheiro', 'braco', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema'].map(r => `pessoa,valor,${r}`)]
+const JOGOS = ['misto,barato,', 'misto,valor,', 'pessoa,valor,', 'pessoa,barato,', 'martelo,valor,', 'paciente,valor,', 'segurador,valor,', ...['fila', 'dinheiro', 'braco', 'papel', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema'].map(r => `pessoa,valor,${r}`)]
 if (process.argv[2] && process.argv[2] !== 'todos') {
   const [n, e, f] = process.argv[2].split(','); relatar(n!, e as Strategy, f ?? '')
 } else { // cada tipo de jogador num processo

@@ -1,12 +1,12 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
 
 /** Lugares 0..DETALHADOS-1: visitantes detalhados. Daí em diante, a multidão. */
-export const DETALHADOS = 8
-const PASSO_FRENTE = 0.74, PASSO = 0.47, RES = 0.08
+export const DETALHADOS = 14
+const PASSO_FRENTE = 0.86, PASSO = 0.84, RES = 0.08
 
 const pts: [number, number][] = [[-0.55, -1.6], [-1.2, -2.05], [-1.95, -2.45], [-2.65, -3], [-2.75, -3.7], [-2.1, -4.15], [0, -4.2], [2.1, -4.2]]
 let lado = 1
-for (let z = -4.2; z > -11.5; z -= 1.25) { pts.push([lado * 2.75, z - 0.62], [lado * 2.1, z - 1.25], [0, z - 1.25], [-lado * 2.1, z - 1.25]); lado = -lado }
+for (let z = -4.2; z > -11.4; z -= 1.75) { pts.push([lado * 2.8, z - 0.87], [lado * 2.1, z - 1.75], [0, z - 1.75], [-lado * 2.1, z - 1.75]); lado = -lado }
 pts.push([lado * 1.2, -12.9], [0, -13.6], [0, -15.2])
 lado = 1
 for (let z = -16; z > -30; z -= 1.1) { pts.push([lado * 2, z], [lado * 4.6, z - 0.55], [lado * 2, z - 1.1]); lado = -lado }

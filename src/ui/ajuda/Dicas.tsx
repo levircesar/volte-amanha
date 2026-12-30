@@ -40,6 +40,7 @@ const REGRAS: Regra[] = [
   { id: 'sexta', quando: c => c.s.event?.kind === 'sexta', fim: c => c.s.event?.kind !== 'sexta' },
   { id: 'sistema', quando: c => c.s.event?.kind === 'sistema', fim: c => c.s.event?.kind !== 'sistema' || c.s.event.hits > 1 },
   { id: 'caramelo', quando: c => c.s.event?.kind === 'caramelo', fim: c => c.s.event?.kind !== 'caramelo' },
+  ...(['furafila', 'ventania', 'telefone'] as const).map((id): Regra => ({ id, quando: c => c.s.event?.kind === id, fim: c => c.s.event?.kind !== id || c.s.event.hits > 1 })),
   { id: 'segurar', quando: c => !!c.s.levels.dedo, fim: c => c.segurando > 1200 },
   { id: 'lados', quando: c => temEquipe(c.s) && c.s.olhar === 0, fim: c => c.s.olhar !== 0 },
   { id: 'poder', quando: c => c.cada > 0, fim: () => false },
@@ -48,7 +49,7 @@ const REGRAS: Regra[] = [
   { id: 'recarregar', quando: c => !c.cedo && !c.s.levels[AUTO.tinta] && c.s.tinta > 0 && c.s.tinta <= c.s.stats.inkMax * 0.34, fim: c => c.cedo || !!falta(c.s) || !!c.s.levels[AUTO.tinta] },
   { id: 'parada', quando: c => temEquipe(c.s) && c.parado > 8000, fim: c => c.parado < 1000 },
 ]
-const DO_EVENTO: DicaId[] = ['sexta', 'sistema', 'caramelo']
+const DO_EVENTO: DicaId[] = ['sexta', 'sistema', 'caramelo', 'furafila', 'ventania', 'telefone']
 
 /** Dicas de primeira vez, mostradas durante o jogo: uma por vez, cada uma só uma vez por navegador. */
 export function Dicas() {

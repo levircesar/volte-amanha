@@ -147,11 +147,33 @@ const bark = (t: number, p: number) => {
   noise({ t, dur: 0.1, a: 0.01, g: 0.16, filter: 'bandpass', cut: 1500, q: 1 })
 }
 
+/** Campainha de telefone de disco. */
+const trim = (t: number, dur: number) => { for (const f of [1180, 1480]) tone({ t, dur, a: 0.005, hold: dur * 0.85, g: 0.09, type: 'triangle', f, trem: 22 }) }
+/** O alvo do evento foi acertado: um estalo que sobe a cada acerto. */
+export function eventHit({ kind, hits, need }: GameEvents['eventHit']) {
+  if (!ready()) return
+  const t = now(), p = 1 + 0.6 * hits / Math.max(1, need); duck(0.5)
+  if (kind === 'ventania') { noise({ t, dur: 0.12, g: 0.4, a: 0.002, filter: 'highpass', cut: 2400 }); tone({ t, dur: 0.12, g: 0.22, type: 'triangle', f: 520 * p }) }
+  else if (kind === 'telefone') { tone({ t, dur: 0.09, g: 0.4, f: [[0, 420], [0.09, 160]] }); if (hits < need) trim(t + 0.95, 0.4) }
+  else { tone({ t, dur: 0.2, g: 0.5, f: [[0, 300 * p], [0.2, 90]] }); tone({ t: t + 0.05, dur: 0.2, g: 0.16, type: 'triangle', f: [[0, 500 * p], [0.2, 900 * p]] }) }
+}
+/** O último carimbo do jogo. */
+export function carimboFinal() {
+  if (!ready()) return
+  const t = now() + 0.2; duck(0.05, 2.2, 0.6)
+  tone({ t, dur: 0.9, a: 0.002, g: 0.95, f: [[0, 170], [0.12, 62], [0.9, 38]] })
+  noise({ t, dur: 0.22, a: 0.001, g: 0.8, filter: 'lowpass', cut: 900 })
+  noise({ t: t + 0.03, dur: 0.7, a: 0.01, g: 0.16, filter: 'bandpass', cut: 420, q: 0.8 })
+}
+
 export function eventStart(k: EventKind) {
   if (!ready()) return
   const t = now()
   if (k === 'sexta') { duck(0.6, 0.5); whistle(t, 0.42); whistle(t + 0.5, 0.12); whistle(t + 0.66, 0.12); whistle(t + 0.82, 0.3) }
   else if (k === 'caramelo') { duck(0.5, 0.35); bark(t, 1); bark(t + 0.27, 1.12) }
+  else if (k === 'telefone') { duck(0.4, 0.9); for (const d of [0, 0.5]) trim(t + d, 0.36) }
+  else if (k === 'furafila') { duck(0.5, 0.5); whistle(t, 0.16); whistle(t + 0.24, 0.4) }
+  else if (k === 'ventania') { duck(0.4, 1.2); noise({ t, dur: 1.5, a: 0.4, hold: 0.4, g: 0.3, filter: 'bandpass', cut: [[0, 300], [0.6, 1300], [1.5, 380]], q: 1.2 }) }
   else {
     duck(0.3, 1.3, 0.3)
     const beep = (d: number, dur: number, f: number, g = 0.06) => tone({ t: t + d, dur, a: 0.005, hold: dur * 0.9, g, type: 'square', f, filter: 'lowpass', cut: 3200 })

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { emit } from './bus.ts'
-import type { ActiveEvent, Boss, Branch, Doc, EventKind, Insumo, Poder, Quality, Rarity, Stat, Upgrade } from './types.ts'
+import type { ActiveEvent, Boss, Branch, Doc, EventKind, Insumo, Poder, Quality, Rarity, Stat, Upgrade, Visitor } from './types.ts'
 import { UPGRADES } from '../content/upgrades.ts'
 import { DOCS } from '../content/docs.ts'
 import { VISITORS } from '../content/visitors.ts'
@@ -22,7 +22,8 @@ export const MIN_CHARGE = 0.35
 export const BASE_STATS: Record<Stat, number> = {
   chargeSpeed: 1, cooldownSpeed: 1, value: 1, perfectBonus: 3, perfectWindow: 0.08, comboStep: 0.1, comboCap: 10,
   critChance: 0.04, critMult: 5, people: 1, autoRate: 0, luck: 1, ricochet: 0, frenzyTime: 12, eventRate: 1, queuePower: 1,
-  inkMax: 12, inkSpeed: 1, freshStamps: 3, paperMax: 16, paperSpeed: 1,
+  inkMax: 12, inkSpeed: 1, freshStamps: 3, paperMax: 16, paperSpeed: 1, packPrize: 1,
+  bossQuestions: 1, bossExit: 1, bossHelp: 0,
 }
 /** Molhar o carimbo e pegar um maço, sem melhorias. Clicar durante a ação apressa. */
 export const RECARGA_SECONDS = 0.8
@@ -30,6 +31,19 @@ export const RECARGA_SECONDS = 0.8
 export const AUTO: Record<Insumo, string> = { tinta: 'tintaauto', papel: 'esteira' }
 /** Decreto: gente que o clique tira da fila quando ele está pronto, e segundos até ficar pronto de novo. Segurar o botão não encurta a espera. */
 export const DECRETO = 10_000, DECRETO_RECARGA = 10
+/** Depois do chefão, segundos até ele largar o guichê e a fila destravar. */
+export const SAIDA_CHEFE = 7
+/** O que cada pergunta poupada ou respondida pela equipe paga no fim, em carimbadas típicas: o mesmo que renderia respondendo na mão (medido no simulador). */
+const RESPOSTA_PAGA = 4
+/** Com a fila travada ninguém é atendido, mas cada carimbada paga isto a mais: hora extra por aguentar o Seu Osvaldo. */
+export const TRAVADA_PAGA = 2
+/** Eventos: segundos, cliques para vencer, e o prêmio em carimbadas comuns (coxinha e gente). */
+export const EVENTOS: Record<Exclude<EventKind, 'sexta'>, { dura: number; need: number; ganho: number; gente: number }> = {
+  sistema: { dura: 15, need: 8, ganho: 14, gente: 8 }, caramelo: { dura: 9, need: 1, ganho: 12, gente: 0 },
+  furafila: { dura: 16, need: 6, ganho: 16, gente: 8 }, ventania: { dura: 16, need: 8, ganho: 14, gente: 10 }, telefone: { dura: 18, need: 4, ganho: 16, gente: 8 },
+}
+/** Quando tinta, papel e carimbo já andam sozinhos, os eventos vêm neste tanto do intervalo: é a hora em que a mão está livre. */
+const PRESSA_AUTO = 0.55
 /** Combo que acende o Carimbo em Chamas. */
 export const FOGO_COMBO = 10
 /** Poderes: a cada quantas carimbadas, e quantas carimbadas comuns eles valem em gente e em coxinha. */
@@ -43,7 +57,7 @@ export const RARITY_MULT: Record<Rarity, number> = { comum: 1, urgente: 3, raro:
 const WEIGHT: Record<Rarity, number> = { comum: 80, urgente: 14, raro: 4.5, dourado: 1.2, amaldicoado: 0.3 }
 
 /** Estado por frame, MUTÁVEL e fora do React. Leia em useFrame/rAF; nunca escreva fora deste arquivo. */
-export const live = { phase: 'ready' as 'ready' | 'charging' | 'slamming' | 'cooldown' | 'esperando' | 'molhando' | 'pegando', charge: 0, t: 0, held: false, guardado: false, /** molhar ou pegar papel pedido durante a batida */ pedido: null as Insumo | null, /** segundos até o próximo Decreto */ decreto: 0, /** relógio do prólogo */ abertura: 0, encostou: false, semDoc: false }
+export const live = { phase: 'ready' as 'ready' | 'charging' | 'slamming' | 'cooldown' | 'esperando' | 'molhando' | 'pegando', charge: 0, t: 0, held: false, guardado: false, /** molhar ou pegar papel pedido durante a batida */ pedido: null as Insumo | null, /** segundos até o próximo Decreto */ decreto: 0, /** relógio do prólogo */ abertura: 0, encostou: false, semDoc: false, /** senha de quem está no guichê: a fila inteira sai dela */ senha: 0, /** quem está no guichê já foi carimbado: o próximo papel é da próxima senha */ atendido: false }
 
 /** Números da partida, para o relatório. `parcial`: a partida é de antes de o jogo contar. */
 export interface Conta { cliques: number; verdes: number; criticos: number; folhas: number; equipe: number; poderes: number; maiorLeva: number; tintas: number; macos: number; pancadas: number; carinhos: number; parcial: boolean }
@@ -53,7 +67,7 @@ export interface State {
   conta: Conta
   started: boolean; coins: number; earned: number; served: number; stamps: number
   combo: number; bestCombo: number; levels: Record<string, number>; stats: Record<Stat, number>
-  doc: Doc; event: ActiveEvent | null; boss: Boss | null; /** quantas vezes o chefão foi vencido */ chefes: number
+  doc: Doc; event: ActiveEvent | null; boss: Boss | null; /** segundos até o chefão largar o guichê */ saida: number; /** quantas vezes o chefão foi vencido */ chefes: number
   /** Para onde a câmera olha: copa (-1), balcão (0), equipe (1). */
   olhar: -1 | 0 | 1
   /** Carimbadas que restam na tinta e no maço, e quantas ainda pagam dobrado. */
@@ -81,21 +95,34 @@ export function computeStats(levels: Record<string, number>): Record<Stat, numbe
 }
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]!
 let docKey = 0
+/** Quem tem a senha n. A fila é uma só: a cena e o motor leem daqui, então quem está em 2º é sempre o próximo. Cada volta embaralha todo mundo, sem repetir o vizinho. */
+const voltas = new Map<number, Visitor[]>()
+function volta(b: number): Visitor[] {
+  let v = voltas.get(b); if (v) return v
+  let a = (b + 1) * 0x9e3779b9 | 0; const r = () => { a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d) + 0x6d2b79f5 | 0; return ((a ^ (a >>> 13)) >>> 0) / 4294967296 }
+  v = [...VISITORS]; for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [v[i], v[j]] = [v[j]!, v[i]!] }
+  // os três últimos da volta anterior não abrem esta
+  const fim = b > 0 ? volta(b - 1).slice(-3) : []; for (let i = 0; i < 3; i++) if (fim.includes(v[i]!)) { const j = v.findIndex((x, k) => k > 2 && !fim.includes(x)); [v[i], v[j]] = [v[j]!, v[i]!] }
+  if (voltas.size > 64) for (const k of voltas.keys()) if (k < b - 32) voltas.delete(k)
+  voltas.set(b, v); return v
+}
+export const visitanteDaSenha = (n: number) => volta(Math.floor(n / VISITORS.length))[n % VISITORS.length]!
 function makeDoc(luck: number): Doc {
   const ws = (Object.keys(WEIGHT) as Rarity[]).map(r => [r, r === 'comum' ? WEIGHT[r] : WEIGHT[r] * luck] as const)
   let n = Math.random() * ws.reduce((s, w) => s + w[1], 0), rarity: Rarity = 'comum'
   for (const [r, w] of ws) { n -= w; if (n <= 0) { rarity = r; break } }
-  const visitor = pick(VISITORS)
+  const visitor = visitanteDaSenha(live.senha)
   return { ...pick(DOCS.filter(d => d.rarity === rarity)), key: ++docKey, protocol: String(Math.floor(Math.random() * 1e7)).padStart(7, '0'), visitor, line: pick(visitor.lines) }
 }
 const fresh = () => ({
   coins: 0, earned: 0, served: 0, stamps: 0, combo: 0, bestCombo: 0, levels: {} as Record<string, number>, stats: { ...BASE_STATS },
-  doc: makeDoc(1), event: null, boss: null, chefes: 0, olhar: 0 as State['olhar'], tinta: BASE_STATS.inkMax, papel: BASE_STATS.paperMax, fresca: 0, treeOpen: false, ended: false, final: null as string | null, playSeconds: 0, conta: { ...CONTA },
+  doc: makeDoc(1), event: null, boss: null, saida: 0, chefes: 0, olhar: 0 as State['olhar'], tinta: BASE_STATS.inkMax, papel: BASE_STATS.paperMax, fresca: 0, treeOpen: false, ended: false, final: null as string | null, playSeconds: 0, conta: { ...CONTA },
 })
 export const useGame = create<State>()(() => ({ ...fresh(), started: false, abertura: false, muted: false, finais: lerFinais() }))
 const get = useGame.getState, set = useGame.setState
 
-let nextEvent = 60, bossRetryAt = BOSS_AT, saveT = 0
+let ultimoEvento: EventKind | null = null
+let ajudaT = 0, nextEvent = 60, bossRetryAt = BOSS_AT, saveT = 0
 const SAVE = 'volte-amanha-v1', MUDO = 'volte-amanha-mudo'
 const FINAIS_VISTOS = 'volte-amanha-finais'
 function lerFinais(): string[] { try { const d = JSON.parse(localStorage.getItem(FINAIS_VISTOS) ?? '[]'); return Array.isArray(d) ? d.filter(x => FINAIS.some(f => f.id === x)) : [] } catch { return [] } }
@@ -106,7 +133,7 @@ export const isUnlocked = (u: Upgrade, levels = get().levels) => !u.requires.len
 /** Escolha única: outro do mesmo grupo já foi comprado. */
 export const bloqueado = (u: Upgrade, levels = get().levels) => !!u.excl && UPGRADES.some(o => o !== u && o.excl === u.excl && (levels[o.id] ?? 0) > 0)
 /** Ramos com todas as melhorias no máximo (carreiras e o Decreto não contam). */
-export const ramosCompletos = (levels = get().levels): Branch[] => (['fila', 'dinheiro', 'braco', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema'] as const).filter(b => UPGRADES.every(u => u.branch !== b || u.excl || u.id === 'decreto' || (levels[u.id] ?? 0) >= u.max))
+export const ramosCompletos = (levels = get().levels): Branch[] => (['fila', 'dinheiro', 'braco', 'papel', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema'] as const).filter(b => UPGRADES.every(u => u.branch !== b || u.excl || u.id === 'decreto' || (levels[u.id] ?? 0) >= u.max))
 function decidirFinal(s: State): string {
   const ramos = ramosCompletos(s.levels); if (ramos.length >= 4) return 'tudo'
   // com mais de um ramo completo, vale um final ainda não visto; entre eles, o ramo em que a pessoa mais investiu
@@ -115,6 +142,8 @@ function decidirFinal(s: State): string {
   return s.levels.caramelo && !UPGRADES.some(u => u.excl && s.levels[u.id]) ? 'caramelo' : 'padrao'
 }
 export const comboMult = (s: State = get()) => 1 + Math.min(s.combo, s.stats.comboCap) * s.stats.comboStep
+/** O Seu Osvaldo está no guichê (ou ainda se despedindo): ninguém é atendido. */
+export const filaTravada = (s: State = get()) => !!s.boss || s.saida > 0
 export const frenzy = () => get().event?.kind === 'sexta'
 export function qualityOf(charge: number, w = get().stats.perfectWindow): Quality {
   return charge >= 1 - w ? 'perfeito' : 'ok' // nunca há erro
@@ -129,7 +158,8 @@ const SORTE_INICIAL = mediaSorte(BASE_STATS)
 export const typicalGain = (s: State = get()) => s.stats.value * s.stats.perfectBonus * s.stats.people * (1 + Math.floor(s.stats.ricochet) * 0.5) * comboMult(s) * mediaSorte(s.stats) / SORTE_INICIAL
 
 function gainServed(coins: number, people: number) {
-  const s = get(), served = Math.min(TOTAL_QUEUE, s.served + people)
+  const s = get(); if (filaTravada(s)) people = 0
+  const served = Math.min(TOTAL_QUEUE, s.served + people)
   set({ coins: s.coins + coins, earned: s.earned + coins, served })
   for (const m of MILESTONES) if (s.served < m.at && served >= m.at) {
     const gain = Math.ceil(typicalGain() * 6); set({ coins: get().coins + gain, earned: get().earned + gain }) // todo marco paga prêmio
@@ -149,7 +179,7 @@ function iniciarRecarga(tipo: Insumo) { live.phase = tipo === 'tinta' ? 'molhand
 function encher(tipo: Insumo, auto: boolean) {
   const s = get(), st = s.stats; let premio = 0
   if (tipo === 'tinta') set({ tinta: Math.round(st.inkMax), fresca: s.tinta <= st.inkMax * 0.34 ? Math.round(st.freshStamps) : s.fresca }) // molhar cedo demais não dá bônus
-  else { if (s.levels.maco && s.papel <= 0) { premio = Math.ceil(typicalGain() * st.paperMax / 8); gainServed(premio, 0) } set({ papel: Math.round(st.paperMax) }) }
+  else { if (s.levels.maco && s.papel <= 0) { premio = Math.ceil(typicalGain() * st.paperMax / 8 * st.packPrize); gainServed(premio, 0) } set({ papel: Math.round(st.paperMax) }) }
   conte(tipo === 'tinta' ? { tintas: get().conta.tintas + 1 } : { macos: get().conta.macos + 1 })
   emit('recarregou', { tipo, auto, premio })
 }
@@ -159,7 +189,7 @@ function esperar() { live.phase = 'esperando'; const p = live.pedido; live.pedid
 function proximoPapel() {
   live.charge = 0; live.t = 0
   if (get().papel <= 0) { if (get().levels[AUTO.papel]) encher('papel', true); else { live.semDoc = true; esperar(); return } }
-  live.semDoc = false
+  live.semDoc = false; if (live.atendido) { live.atendido = false; live.senha++ }
   const doc = makeDoc(get().stats.luck); set({ doc }); emit('newDoc', doc)
   if (get().tinta <= 0) { if (get().levels[AUTO.tinta]) encher('tinta', true); else { esperar(); return } }
   const pedido = live.pedido; live.pedido = null; live.phase = 'ready'
@@ -208,43 +238,50 @@ export const actions = {
     const e = get().event; if (!e || e.kind === 'sexta') return
     const hits = e.hits + 1, c = get().conta; set({ event: { ...e, hits } })
     conte({ cliques: c.cliques + 1, ...(e.kind === 'sistema' ? { pancadas: c.pancadas + 1 } : { carinhos: c.carinhos + 1 }) })
-    if (e.kind === 'sistema') emit('systemHit', { hits, need: e.need })
+    if (e.kind === 'sistema') emit('systemHit', { hits, need: e.need }); else if (e.kind !== 'caramelo') emit('eventHit', { kind: e.kind, hits, need: e.need })
     if (hits >= e.need) endEvent(true)
   },
   startEvent(kind: EventKind) {
     if (get().event || get().boss) return
-    const total = kind === 'sexta' ? get().stats.frenzyTime : kind === 'sistema' ? 15 : 9
-    set({ event: { kind, left: total, total, hits: 0, need: kind === 'sistema' ? 8 : 1 } }); emit('eventStart', kind)
+    const total = kind === 'sexta' ? get().stats.frenzyTime : EVENTOS[kind].dura
+    set({ event: { kind, left: total, total, hits: 0, need: kind === 'sexta' ? 1 : EVENTOS[kind].need } }); emit('eventStart', kind)
   },
-  startBoss() { if (get().event) return; const max = CHEFES[Math.min(get().chefes, CHEFES.length - 1)]!.hp; set({ boss: { hp: max, max, left: 60, total: 60, question: pick(BOSS_QUESTIONS) } }); emit('bossStart', undefined) },
+  startBoss() { if (get().event) return; const tudo = CHEFES[Math.min(get().chefes, CHEFES.length - 1)]!.hp, max = Math.ceil(tudo * get().stats.bossQuestions); ajudaT = 0; set({ boss: { hp: max, max, equipe: tudo - max, left: 60, total: 60, question: pick(BOSS_QUESTIONS) } }); emit('bossStart', undefined) },
   /** Volta ao hub. Partida em andamento fica salva. */
   menu() { live.held = false; if (get().ended) actions.reset(); else save(); set({ started: false, treeOpen: false }) },
-  reset() { try { localStorage.removeItem(SAVE) } catch {} ; live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; nextEvent = 60; bossRetryAt = BOSS_AT; autoAcc = desdeCarimbo = 0; set({ ...fresh(), started: true }); emit('newDoc', get().doc) },
+  reset() { try { localStorage.removeItem(SAVE) } catch {} ; live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; live.senha = 0; live.atendido = false; ultimoEvento = null; nextEvent = 60; bossRetryAt = BOSS_AT; autoAcc = desdeCarimbo = 0; set({ ...fresh(), started: true }); emit('newDoc', get().doc) },
 }
 function endEvent(won: boolean) {
   const e = get().event; if (!e) return
-  const gain = won && e.kind !== 'sexta' ? Math.ceil(typicalGain() * (e.kind === 'caramelo' ? 12 : 8)) : 0
-  set({ event: null }); if (gain) gainServed(gain, 0)
-  nextEvent = (55 + Math.random() * 35) / get().stats.eventRate
-  emit('eventEnd', { kind: e.kind, won, gain })
+  const p = won && e.kind !== 'sexta' ? EVENTOS[e.kind] : null, gain = p ? Math.ceil(typicalGain() * p.ganho) : 0, people = p ? Math.round(porClique() * p.gente) : 0
+  const l = get().levels, auto = l[AUTO.tinta] && l[AUTO.papel] && l.dedo
+  set({ event: null }); if (p) gainServed(gain, people)
+  nextEvent = (55 + Math.random() * 35) / get().stats.eventRate * (auto ? PRESSA_AUTO : 1)
+  emit('eventEnd', { kind: e.kind, won, gain, people })
+}
+/** Nunca o mesmo evento duas vezes seguidas; os novos entram depois que a pessoa já conhece os primeiros. */
+function sortearEvento(): EventKind {
+  const todos: EventKind[] = get().playSeconds < 240 ? ['sexta', 'sistema', 'caramelo'] : ['sexta', 'sistema', 'caramelo', 'furafila', 'ventania', 'telefone']
+  return ultimoEvento = pick(todos.filter(k => k !== ultimoEvento))
 }
 /** A equipe só trabalha com você: cada carimbada aciona o que ela fez desde a anterior, no máximo EQUIPE_MAX segundos. */
 const EQUIPE_MAX = 1.5
 let autoAcc = 0, desdeCarimbo = 0
 function impact() {
   live.guardado = false
+  const travada = filaTravada(); if (!travada) live.atendido = true
   const s = get(), q = qualityOf(live.charge), doc = s.doc, st = s.stats
   const combo = q === 'perfeito' ? s.combo + 1 : Math.max(0, s.combo - 1)
   const crit = q !== 'falhou' && Math.random() < st.critChance
   const rico = q === 'falhou' ? 0 : Math.floor(st.ricochet)
   const people = q === 'falhou' ? 0 : Math.max(1, Math.round(st.people * (1 + rico * 0.5)))
-  const mult = (q === 'perfeito' ? st.perfectBonus : q === 'torto' ? 0.5 : 1) * (1 + Math.min(combo, st.comboCap) * st.comboStep) * (crit ? st.critMult : 1) * (frenzy() ? 3 : 1) * (s.levels.fogo && combo >= FOGO_COMBO ? 1.5 : 1) * (s.fresca > 0 ? 2 : 1)
+  const mult = (q === 'perfeito' ? st.perfectBonus : q === 'torto' ? 0.5 : 1) * (1 + Math.min(combo, st.comboCap) * st.comboStep) * (crit ? st.critMult : 1) * (frenzy() ? 3 : 1) * (s.levels.fogo && combo >= FOGO_COMBO ? 1.5 : 1) * (s.fresca > 0 ? 2 : 1) * (travada ? TRAVADA_PAGA : 1)
   const gain = q === 'falhou' ? 0 : Math.max(1, Math.round(st.value * RARITY_MULT[doc.rarity] * st.people * (1 + rico * 0.5) * mult))
   set({ combo, bestCombo: Math.max(s.bestCombo, combo), stamps: s.stamps + 1, papel: s.papel - 1, tinta: frenzy() ? s.tinta : s.tinta - 1, fresca: Math.max(0, s.fresca - 1) }) // na Sexta, a tinta não acaba
   autoAcc += st.autoRate * Math.min(desdeCarimbo, EQUIPE_MAX); desdeCarimbo = 0
   const naEquipe = Math.floor(autoAcc), equipe = naEquipe; autoAcc -= naEquipe
   gainServed(gain + naEquipe * st.value * 0.6, people + equipe)
-  emit('impact', { quality: q, gain, people, total: people + equipe, crit, combo, rarity: doc.rarity, ricochet: rico, doc })
+  emit('impact', { quality: q, gain, people: travada ? 0 : people, total: travada ? 0 : people + equipe, crit, combo, rarity: doc.rarity, ricochet: rico, doc })
   poderes(crit, gain)
   // reparte quem saiu da fila: primeiro você, depois a equipe, e o resto foi dos poderes
   const c = get().conta, leva = get().served - s.served, meu = Math.min(people, leva), dela = Math.min(equipe, leva - meu)
@@ -264,18 +301,19 @@ export const porClique = (st = get().stats) => Math.max(1, st.people * (1 + Math
 export const forcaPoder = (st: Record<Stat, number>) => st.people ** 0.75
 export const levaPoder = (id: Poder, n: number, st = get().stats) => { const p = PODERES[id]; return id === 'decreto' ? DECRETO : p ? Math.round((p.gente * forcaPoder(st) + (p.parte ?? 0) * n * TOTAL_QUEUE) * st.queuePower) : 0 }
 function poderes(crit: boolean, gain: number) {
-  const s = get(), solta = (id: Poder, people: number, g: number) => { gainServed(g, people); emit('poder', { id, people, gain: g }) }
+  const s = get(), travada = filaTravada(s), solta = (id: Poder, people: number, g: number) => { if (travada) people = 0; if (!people && !g) return; gainServed(g, people); emit('poder', { id, people, gain: g }) }
   for (const id of Object.keys(PODERES) as Poder[]) {
     const p = PODERES[id]!
     const n = s.levels[id] ?? 0
     if (n && s.stamps % p.cada === 0) solta(id, levaPoder(id, n), Math.round(p.ganho * s.stats.value * forcaPoder(s.stats) * s.stats.perfectBonus))
   }
-  if (s.levels.decreto && live.decreto <= 0) { live.decreto = DECRETO_RECARGA; solta('decreto', DECRETO, 0) }
+  if (s.levels.decreto && live.decreto <= 0 && !travada) { live.decreto = DECRETO_RECARGA; solta('decreto', DECRETO, 0) }
   if (crit && s.levels.chuva) solta('chuva', 0, gain) // o crítico paga em dobro
 }
 function endBoss(won: boolean) {
-  const gain = won ? Math.ceil(typicalGain() * CHEFES[Math.min(get().chefes, CHEFES.length - 1)]!.premio) : 0
-  set({ boss: null, chefes: get().chefes + (won ? 1 : 0) }); bossRetryAt = won ? CHEFES[get().chefes]?.em ?? Infinity : get().served + Math.max(100, Math.min(20_000, Math.round(get().served * 0.3)))
+  // visita curta não pode render menos: o que a equipe respondeu paga como se fosse carimbado
+  const gain = won ? Math.ceil(typicalGain() * (CHEFES[Math.min(get().chefes, CHEFES.length - 1)]!.premio + (get().boss?.equipe ?? 0) * RESPOSTA_PAGA)) : 0
+  set({ boss: null, saida: SAIDA_CHEFE / get().stats.bossExit, chefes: get().chefes + (won ? 1 : 0) }); bossRetryAt = won ? CHEFES[get().chefes]?.em ?? Infinity : get().served + Math.max(100, Math.min(20_000, Math.round(get().served * 0.3)))
   emit('bossEnd', { won, gain }); gainServed(gain, 0)
 }
 export function tick(rawDt: number) {
@@ -313,10 +351,16 @@ export function tick(rawDt: number) {
     }
   }
   const c = get()
-  if (c.boss) { const left = c.boss.left - dt; if (left <= 0) endBoss(false); else set({ boss: { ...c.boss, left } }) }
+  if (c.saida > 0) set({ saida: Math.max(0, c.saida - dt) })
+  if (c.boss) { const left = c.boss.left - dt; if (left <= 0) endBoss(false); else {
+    // a Bia responde uma vez por segundo, com ou sem carimbada
+    const ajuda = c.stats.bossHelp > 0 && (ajudaT += dt) >= 1, damage = ajuda ? c.boss.max * c.stats.bossHelp : 0, hp = Math.max(0, c.boss.hp - damage)
+    set({ boss: { ...c.boss, left, hp, equipe: c.boss.equipe + c.boss.hp - hp } })
+    if (ajuda) { ajudaT -= 1; emit('bossHit', { damage, hp, question: c.boss.question, ajuda }); if (hp <= 0) endBoss(true) }
+  } }
   else if (c.event) { const left = c.event.left - dt; if (left <= 0) endEvent(c.event.kind === 'sexta'); else set({ event: { ...c.event, left } }) }
   else if (c.chefes < CHEFES.length && c.served >= bossRetryAt) actions.startBoss()
-  else if ((nextEvent -= dt) <= 0) actions.startEvent(pick(['sexta', 'sistema', 'caramelo'] as const))
+  else if ((nextEvent -= dt) <= 0) actions.startEvent(sortearEvento())
 }
 function retrato() { const { coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, conta } = get(); return { conta, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, em: Date.now() } }
 export function save() {
@@ -327,7 +371,7 @@ export function save() {
 function aplicar(d: any): boolean {
   if (!d?.levels || (d.served ?? 0) >= TOTAL_QUEUE) return false
   const { coins = 0, earned = 0, served = 0, stamps = 0, bestCombo = 0, levels, muted = get().muted, playSeconds = 0 } = d, chefes = d.chefes ?? (d.bossBeaten ? 1 : 0) // salvo antigo: um chefão só
-  live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; nextEvent = 60; autoAcc = desdeCarimbo = 0
+  live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; live.senha = stamps; live.atendido = false; nextEvent = 60; autoAcc = desdeCarimbo = 0
   const stats = computeStats(levels), conta: Conta = { ...CONTA, ...(d.conta ?? { parcial: stamps > 0 }) }
   set({ ...fresh(), conta, coins, earned, served, stamps, bestCombo, levels, muted, playSeconds, chefes, stats, tinta: Math.round(stats.inkMax), papel: Math.round(stats.paperMax) })
   bossRetryAt = Math.max(CHEFES[chefes]?.em ?? Infinity, served)

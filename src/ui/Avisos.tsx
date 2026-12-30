@@ -7,13 +7,25 @@ const TITULO: Record<EventKind, string> = {
   sexta: 'SEXTA, 16h59!',
   sistema: 'O sistema caiu! Bata no monitor!',
   caramelo: 'Caramelo entrou na repartição! Faça carinho!',
+  furafila: 'Olha o fura-fila! Clique nele!',
+  ventania: 'Ligaram o ventilador! Pegue os papéis!',
+  telefone: 'Telefone! Atenda quando tocar!',
 }
 const FIM_EVENTO: Record<EventKind, [ganhou: string, perdeu: string]> = {
   sexta: ['Deu 17h. A sexta acabou, a fila não.', 'Deu 17h. A sexta acabou, a fila não.'],
   sistema: ['O sistema voltou! Técnica homologada.', 'O sistema voltou sozinho. Ninguém sabe como.'],
   caramelo: ['Caramelo aprovou o atendimento!', 'Caramelo foi fiscalizar outra repartição.'],
+  furafila: ['O fura-fila foi para o fim da fila. Do outro prédio.', 'Ele furou. Disse que era só entregar um papel.'],
+  ventania: ['Pegou tudo no ar! Três saíram deferidos sozinhos.', 'Os papéis saíram pela janela. Consta como arquivado.'],
+  telefone: ['Você transferiu para você mesmo. Resolvido!', 'Desligaram. Era para dizer que o telefone não funciona.'],
 }
 
+/** O que cada alvo acertado rende de conversa, na ordem. */
+const FALAS: Partial<Record<EventKind, string[]>> = {
+  furafila: ['“É só uma informação!”', '“Minha tia está guardando lugar.”', '“Eu já estava aqui ontem.”', '“Preferencial! Tenho pressa.”', '“Sou eu de bigode? Não.”', '“Tá bom, tá bom.”'],
+  telefone: ['“Alô? É do ramal 4?”', '“Não é aqui, vou transferir.”', '“O 4 mandou para o 7.”', '“O 7 é aí mesmo.”'],
+}
+const BOTAO: Partial<Record<EventKind, string>> = { sistema: 'Bater no monitor', caramelo: 'Fazer carinho', furafila: 'Barrar o fura-fila', ventania: 'Pegar um papel', telefone: 'Atender' }
 function Evento() {
   const tipo = useGame(s => s.event?.kind)
   const seg = useGame(s => Math.ceil(s.event?.left ?? 0))
@@ -24,10 +36,11 @@ function Evento() {
   return <section className={`papel aviso ev-${tipo}`}>
     <div className="aviso-linha"><strong role="status">{TITULO[tipo]}</strong><span className="tempo">{seg} s</span></div>
     {tipo === 'sexta' && <p>Pressa em dobro, ganho triplicado, tinta sem fim.</p>}
-    {tipo === 'sistema' && <p className="pancadas">{Array.from({ length: need }, (_, i) => <i key={i} className={i < hits ? 'foi' : ''} />)}<b>{hits}/{need}</b></p>}
+    {FALAS[tipo] && <p>{FALAS[tipo]![Math.min(hits, FALAS[tipo]!.length - 1)]}</p>}
+    {need > 1 && <p className="pancadas">{Array.from({ length: need }, (_, i) => <i key={i} className={i < hits ? 'foi' : ''} />)}<b>{hits}/{need}</b></p>}
     <div className="barra"><i style={{ transform: `scaleX(${parte})` }} /></div>
     {/* alternativa de teclado ao clique na cena 3D: só aparece com foco */}
-    {tipo !== 'sexta' && <button className="btn btn-papel so-foco" onClick={() => actions.hitEvent()}>{tipo === 'sistema' ? 'Bater no monitor' : 'Fazer carinho'}</button>}
+    {tipo !== 'sexta' && <button className="btn btn-papel so-foco" onClick={() => actions.hitEvent()}>{BOTAO[tipo]}</button>}
   </section>
 }
 
@@ -40,10 +53,12 @@ function Chefe() {
   const hp = useGame(s => Math.ceil(s.boss?.hp ?? 0))
   const max = useGame(s => s.boss?.max ?? 1)
   const seg = useGame(s => Math.ceil(s.boss?.left ?? 0))
+  const caio = useGame(s => s.stats.bossQuestions < 1), bia = useGame(s => s.stats.bossHelp > 0)
   if (pergunta === undefined) return null
   return <section className="papel aviso chefe">
     <div className="aviso-linha"><strong>Seu Osvaldo e a Perguntinha</strong><small>paciência: {hp}</small><span className={'tempo' + (seg <= 10 ? ' corre' : '')}>{seg} s</span></div>
     <p className="pergunta">“{pergunta}”</p>
+    {caio && <small className="ajudantes">🗣️ Caio cortou metade{bia && ' · 💁 Bia está respondendo'}</small>}
     <div className="barra" role="progressbar" aria-label="Paciência do Seu Osvaldo" aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}><i style={{ transform: `scaleX(${hp / max})` }} /></div>
   </section>
 }
@@ -67,7 +82,7 @@ function Recados() {
       on('chegou', c => poe(`${c.upgrade.icon} ${c.upgrade.name}${c.mais ? ` e mais ${c.mais}` : c.upgrade.special ? `: ${c.upgrade.special.toLowerCase()}!` : ''}`, 0, 'bom', c.upgrade.special ? 4200 : 2400)),
       on('milestone', m => poe(m.text, 0, 'marco', 3400)),
       on('bossEnd', b => b.won
-        ? poe(useGame.getState().chefes >= CHEFES.length ? 'Seu Osvaldo assinou! O Decreto: Fila Proibida está liberado na árvore.' : 'Seu Osvaldo ficou sem perguntas! Saiu satisfeito.', b.gain, 'bom', 5500)
+        ? poe(useGame.getState().chefes >= CHEFES.length ? 'Seu Osvaldo assinou! O Decreto: Fila Proibida está liberado na árvore.' : 'Seu Osvaldo ficou sem perguntas! Só vai se despedir e a fila anda.', b.gain, 'bom', 5500)
         : poe('Seu Osvaldo lembrou de mais uma coisa e voltou para o fim da fila. Até já!', 0, 'neutro', 5500)),
     ]
     return () => { fora.forEach(f => f()); relogios.forEach(t => clearTimeout(t)) }
