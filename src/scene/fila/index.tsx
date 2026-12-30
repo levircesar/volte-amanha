@@ -1,19 +1,24 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { Group } from 'three'
-import { live, useGame } from '../../game/engine.ts'
+import type { EventKind } from '../../game/types.ts'
+import { TOTAL_QUEUE, filaTravada, live, useGame } from '../../game/engine.ts'
 import { on } from '../../game/bus.ts'
 import { criarSala } from './sala.ts'
 import { criarMultidao } from './multidao.ts'
 import { criarFrente } from './frente.ts'
 import { aprox } from './geo.ts'
 
-/** Quantos lugares a fila recua enquanto o chefão ocupa o guichê, e quanto ele leva para ir embora. */
-const RECUO_CHEFE = 3.4, SAIDA_CHEFE = 7
+/** Quantos lugares a fila recua enquanto o chefão ocupa o guichê. */
+const RECUO_CHEFE = 3.4
+
+const CHAMADAS = ['PRÓXIMO!', 'AGUARDE', 'PRÓXIMO!', 'SENTA AÍ'], NO_EVENTO: Record<EventKind, string> = { sexta: 'SEXTOU!', sistema: 'SEM SISTEMA', caramelo: 'AU!', furafila: 'FURARAM!', ventania: 'VENTANIA', telefone: 'ATENDE!' }
+/** O painel comenta o que está acontecendo; o número da fila fica só no cartão. */
+const letreiro = (s: ReturnType<typeof useGame.getState>, t: number) => s.abertura ? 'BEM-VINDO' : s.ended || s.served >= TOTAL_QUEUE * 0.99 ? 'FALTA 1' : filaTravada(s) ? 'TRAVOU' : s.event ? NO_EVENTO[s.event.kind] : CHAMADAS[Math.floor(t / 4) % CHAMADAS.length]!
 
 function criarCena() {
   const s = useGame.getState()
-  return { sala: criarSala(), multidao: criarMultidao(), frente: criarFrente(s.doc.visitor), calma: window.matchMedia('(prefers-reduced-motion: reduce)'), t: 0, abre: s.boss ? 1 : 0, saida: 0, ocupado: !!s.boss }
+  return { sala: criarSala(), multidao: criarMultidao(live.senha), frente: criarFrente(live.senha), calma: window.matchMedia('(prefers-reduced-motion: reduce)'), t: 0, abre: filaTravada(s) ? 1 : 0, ocupado: filaTravada(s) }
 }
 
 export default function Fila() {
@@ -24,18 +29,15 @@ export default function Fila() {
     for (const p of partes) grupo.add(p.objeto)
     const vestir = () => { const l = useGame.getState().levels; c.multidao.vestir(l); c.frente.vestir(l) }
     vestir()
-    const guicheOcupado = () => !!useGame.getState().boss || c.saida > 0
     const fins = [
       useGame.subscribe((s, a) => { if (s.levels !== a.levels) vestir() }),
       on('impact', e => {
-        const ocupado = guicheOcupado()
+        const ocupado = filaTravada()
         c.frente.carimbar(e.quality, ocupado); c.sala.piscar(); c.multidao.pulo()
-        if (e.total > 1) c.multidao.fugir('atendido', Math.min(16, e.total - 1)) // o clique leva um monte de gente junto
-        if (!ocupado) c.multidao.avancar(Math.max(1, Math.min(4, Math.round(1 + Math.log2(Math.max(1, e.people))))))
+        if (e.total > 1) c.multidao.fugir('atendido', Math.min(8, Math.ceil(Math.log2(e.total)))) // o clique leva um monte de gente junto, lá de trás
       }),
-      on('newDoc', d => c.frente.chegar(d.visitor, guicheOcupado())),
-      on('bossEnd', () => { c.saida = SAIDA_CHEFE }),
-      on('poder', p => { if (p.id === 'decreto') { c.multidao.onda(); c.frente.onda(); c.multidao.fugir('caixa'); return } if (p.id === 'raio' || p.id === 'gigante') { c.multidao.onda(); c.frente.onda() } if (p.id === 'caixa' || p.id === 'pamonha' || p.id === 'ovni') c.multidao.fugir(p.id); else if (p.id === 'digital' || p.id === 'feriado' || p.id === 'buraco') c.multidao.fugir(p.id === 'buraco' ? 'ovni' : p.id === 'feriado' ? 'pamonha' : 'caixa'); else if (p.people > 0 && !guicheOcupado()) c.multidao.avancar(3) }),
+      on('newDoc', () => { const o = filaTravada(); c.frente.chegar(live.senha, o); if (!o) c.multidao.chegar(live.senha) }),
+      on('poder', p => { if (filaTravada()) return; if (p.id === 'decreto') { c.multidao.onda(); c.frente.onda(); c.multidao.fugir('caixa'); return } if (p.id === 'raio' || p.id === 'gigante') { c.multidao.onda(); c.frente.onda() } if (p.id === 'caixa' || p.id === 'pamonha' || p.id === 'ovni') c.multidao.fugir(p.id); else if (p.id === 'digital' || p.id === 'feriado' || p.id === 'buraco') c.multidao.fugir(p.id === 'buraco' ? 'ovni' : p.id === 'feriado' ? 'pamonha' : 'caixa') }),
       on('milestone', () => { c.multidao.onda(); c.frente.onda() }),
     ]
     return () => { for (const f of fins) f(); cena.current = null; for (const p of partes) { grupo.remove(p.objeto); p.liberar() } }
@@ -46,14 +48,14 @@ export default function Fila() {
     const dt = Math.min(delta, 0.05), s = useGame.getState(), chefe = !!s.boss, calmo = c.calma.matches
     c.multidao.objeto.visible = c.frente.objeto.visible = !s.ended // fila zerada
     const abertura = s.abertura ? live.abertura : 99
-    c.t += dt; c.saida = chefe ? 0 : Math.max(0, c.saida - Math.min(delta, 0.25))
-    const ocupado = chefe || c.saida > 0
+    c.t += dt
+    const ocupado = filaTravada(s)
     if (c.ocupado !== ocupado) {
       c.ocupado = ocupado
-      if (!ocupado && live.phase !== 'cooldown') c.frente.chegar(s.doc.visitor, false) // no cooldown, o próximo newDoc já chama
+      if (!ocupado && live.phase !== 'cooldown') { c.frente.chegar(live.senha, false); c.multidao.chegar(live.senha) } // no cooldown, o próximo newDoc já chama
     }
     c.abre = aprox(c.abre, ocupado ? 1 : 0, 4, dt)
-    c.sala.atualizar(dt, c.t, calmo, s.served, s.event?.kind === 'sexta')
+    c.sala.atualizar(dt, c.t, calmo, letreiro(s, c.t), s.event?.kind === 'sexta')
     c.multidao.atualizar(dt, c.t, calmo, c.abre * RECUO_CHEFE, c.abre, abertura)
     c.frente.atualizar(dt, c.t, calmo, c.abre * RECUO_CHEFE, c.abre, live.phase === 'charging' ? live.charge : 0, chefe, ocupado, abertura)
   })

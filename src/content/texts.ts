@@ -83,9 +83,14 @@ export const TICKER: string[] = [
   'Senha preferencial da preferencial terá fila preferencial.',
 ]
 
-export const QUALITY_LINES: Record<'falhou' | 'ok' | 'perfeito' | 'torto', string[]> = {
+export const QUALITY_LINES: Record<'falhou' | 'ok' | 'perfeito' | 'critico' | 'torto', string[]> = {
   falhou: ['Sem tinta!', 'Nem encostou', 'Volte amanhã', 'Carimbou o ar', 'Faltou força', 'Indeferido', 'Era só treino?'],
-  ok: ['Carimbado', 'Dá pro gasto', 'Passa, passa', 'Tá valendo', 'Próximo!', 'Serve assim', 'Visto. Ou quase'],
-  perfeito: ['DEFERIDO!', 'CUMPRA-SE!', 'PUBLIQUE-SE!', 'FIRMA FORTE!', 'NA LINHA!', 'QUE MUNHECA!', 'EM TRÊS VIAS!', 'OBRA-PRIMA!'],
+  ok: ['Dá pro gasto', 'Passa, passa', 'Tá valendo', 'Próximo!', 'Visto. Ou quase', 'Ninguém viu', 'É o que temos', 'Finge que leu', 'Deixa assim', 'Quase bonito', 'Foi de raspão', 'Com boa vontade'],
+  perfeito: [
+    'QUE MUNHECA!', 'OLHA ESSE PULSO!', 'DEFERIDÍSSIMO!', 'MÃO DE OURO!', 'TREMEU A MESA!', 'RESPEITA!', 'MÃE, OLHA ISSO!', 'EMOLDURA ESSE!',
+    'NASCEU PRA ISSO!', 'CHAMA O RH!', 'DÁ ATÉ GOSTO!', 'PEDE AUMENTO!', 'MINHA NOSSA!', 'QUE PANCADA!', 'TENDINITE FELIZ!', 'NEM RESPIROU!',
+    'O GUICHÊ 3 VIU?', 'ACORDOU O CHEFE!', 'VAI TER ESTÁTUA!', 'CHOREI AQUI!',
+  ],
+  critico: ['CRÍTICO!', 'CAIU O REBOCO!', 'ABALO SÍSMICO!', 'CARIMBOU A ALMA!', 'ATRAVESSOU!', 'QUEBROU A MESA!', 'O PRÉDIO SENTIU!'],
   torto: ['Torto...', 'Saiu do papel', 'Pegou na mesa', 'Arte moderna', 'Vira a folha', 'Quase no dedo', 'Pesou a mão'],
 }

@@ -8,8 +8,8 @@ import { semMovimento, sorteia } from './util.ts'
 const SIMBOLO: Record<Poder, string> = { raio: '⚡', gigante: '☄️', chuva: '🌧️', aviao: '✈️', caramelo: '🐕', caixa: '🏃', pamonha: '🌽', ovni: '🛸', digital: '📱', feriado: '🏖️', buraco: '🕳️', decreto: '📜' }
 /** Só os poderes raros gritam, do mais raro ao mais comum; os outros entram como símbolo. */
 const GRITO: [Poder, string][] = [['buraco', 'ENGOLIDOS!'], ['feriado', 'É FERIADO!'], ['digital', 'BAIXOU O APP!'], ['ovni', 'ABDUZIDOS!'], ['gigante', 'DO CÉU!'], ['pamonha', 'OLHA A PAMONHA!'], ['caixa', 'ABRIU OUTRO!'], ['caramelo', 'AU! DEFERIDO!']]
-/** Poderes que caem dentro desta janela viram uma linha só. */
-const JUNTA_MS = 1000
+/** Poderes da mesma batida viram uma linha só; os da batida seguinte trocam a linha, sem somar. */
+const JUNTA_MS = 40, SEGUE_MS = 1000
 const RAPIDO_MS = 450, FALA_MS = 1800
 const base = 'translate(-50%,-50%)'
 
@@ -26,22 +26,22 @@ function anima(el: HTMLElement, novo: boolean, ms: number, giro = 0) {
 export default function Flutuantes() {
   const ganho = useRef<HTMLDivElement>(null), poderes = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    let antes = 0, falou = 0, soma = 0
+    let antes = 0, falou = 0, frase = ''
     const carimbada = on('impact', p => {
       const el = ganho.current; if (!el) return
-      // Clicando rápido, os ganhos somam na mesma linha; a palavra volta de tempos em tempos.
+      // O número é sempre o ganho desta batida. Clicando rápido, só a palavra descansa e volta de tempos em tempos.
       const agora = performance.now(), segue = agora - antes < RAPIDO_MS, fala = !segue || agora - falou > FALA_MS; antes = agora
-      soma = segue ? soma + p.gain : p.gain
-      if (fala) { falou = agora; el.children[0]!.textContent = p.crit ? 'CRÍTICO!' : sorteia(QUALITY_LINES[p.quality]) ?? ''; el.className = `flutua ganho q-${p.quality} r-${p.rarity}${p.crit ? ' critico' : ''}` }
+      if (fala) { falou = agora; el.children[0]!.textContent = frase = sorteia(QUALITY_LINES[p.crit ? 'critico' : p.quality].filter(f => f !== frase)) ?? ''; el.className = `flutua ganho q-${p.quality} r-${p.rarity}${p.crit ? ' critico' : ''}` }
       else if (agora - falou > 700) { el.children[0]!.textContent = ''; el.className = 'flutua ganho veloz' }
-      el.children[1]!.textContent = soma > 0 ? `+${fmt(soma)} 🥟` : ''
+      el.children[1]!.textContent = p.gain > 0 ? `+${fmt(p.gain)} 🥟` : ''
       anima(el, fala, p.crit && fala ? 1500 : 1000, fala ? (Math.random() - 0.5) * 8 : 0)
     })
     const conta = new Map<Poder, number>(); let ultimo = 0, gente = 0, moedas = 0
     const poder = on('poder', p => {
       const el = poderes.current; if (!el) return
-      const agora = performance.now(), novo = agora - ultimo > JUNTA_MS
-      if (novo) { conta.clear(); gente = moedas = 0; ultimo = agora }
+      const agora = performance.now(), novo = agora - ultimo > SEGUE_MS
+      if (agora - ultimo > JUNTA_MS) { conta.clear(); gente = moedas = 0 }
+      ultimo = agora
       conta.set(p.id, (conta.get(p.id) ?? 0) + 1); gente += p.people; moedas += p.gain
       el.children[0]!.textContent = GRITO.find(([id]) => conta.has(id))?.[1] ?? ''
       const nomes = [...conta].slice(-4).map(([id, n]) => SIMBOLO[id] + (n > 1 ? `×${n}` : '')).join(' ')

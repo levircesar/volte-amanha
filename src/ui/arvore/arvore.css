@@ -155,12 +155,13 @@
 .arv-unica b { display: block; font-size: 16px; }
 .arv-corpo .arv-perdida { background: #7d1410; color: #fff; }
 @media (min-width: 900px) { .arv-raiz .arv-legenda button { flex: 0 1 auto; min-width: 0; padding: 0 9px 6px; gap: 5px; white-space: nowrap; } }
-@media (max-width: 1380px) and (min-width: 900px) { .arv-raiz .arv-legenda button { padding: 0 6px 6px; gap: 4px; font-size: 13.5px; } }
+@media (max-width: 1560px) and (min-width: 900px) { .arv-raiz .arv-legenda button { padding: 0 6px 6px; gap: 3px; font-size: 12.5px; } .arv-raiz .arv-legenda .arv-completo b { display: none; } }
+@media (max-width: 1380px) and (min-width: 900px) { .arv-legenda { gap: 4px; } .arv-raiz .arv-legenda button { padding: 0 4px 6px; font-size: 12px; } .arv-raiz .arv-legenda button b { font-size: 11px; } }
 @media (max-width: 1240px) and (min-width: 900px) { .arv-ramo-nome { display: none; } }
 @media (max-width: 899px) and (orientation: portrait) {
-  .arv-legenda { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 2px 0; }
+  .arv-legenda { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 2px 0; }
   .arv-raiz .arv-legenda button b { display: none; }
-  .arv-raiz .arv-legenda button { justify-content: center; padding: 0 3px 6px; gap: 3px; font-size: 12.5px; white-space: nowrap; }
+  .arv-raiz .arv-legenda button { justify-content: center; padding: 0 3px 6px; gap: 2px; font-size: 11.5px; white-space: nowrap; }
 }
 @media (max-width: 899px) and (orientation: landscape) {
   .arv-ramo-nome { display: none; }

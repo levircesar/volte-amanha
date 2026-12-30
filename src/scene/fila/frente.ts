@@ -4,6 +4,7 @@ import { VISITORS } from '../../content/visitors.ts'
 import type { Quality, Visitor } from '../../game/types.ts'
 import { CHAO, Montador, aprox, caixa, liberarTudo, toro } from './geo.ts'
 import type { Peca } from './geo.ts'
+import { visitanteDaSenha } from '../../game/engine.ts'
 import { entrada } from '../../game/abertura.ts'
 import { DETALHADOS, lugar } from './caminho.ts'
 import type { Ponto } from './caminho.ts'
@@ -12,7 +13,7 @@ import type { Pose } from './visitante.ts'
 import { NA_CABECA, malhaAcessorio, tem } from './acessorios.ts'
 import { texHalo } from './texturas.ts'
 
-const SAINDO = 6, ATORES = DETALHADOS + SAINDO, GIRO = 0.3, PI = Math.PI
+const SAINDO = 6, ATORES = DETALHADOS + SAINDO, PI = Math.PI
 const PARTES = ['tronco', 'pernaE', 'pernaD', 'bracoE', 'bracoD', 'cabeca', 'olhos', 'sobr', 'boca', 'prop', 'papel'] as const
 type Parte = typeof PARTES[number]
 /** Ids de geometria dentro do BatchedMesh, por visitante. */
@@ -20,20 +21,21 @@ interface Molde { ids: Record<Exclude<Parte, 'boca' | 'papel' | 'prop'>, number>
 
 interface Ator {
   raiz: Object3D; corpo: Object3D; cranio: Object3D; no: Record<Parte, Object3D>; inst: Record<Parte, number>
-  modo: 'livre' | 'fila' | 'saindo'; visita: Visitor; proxima: Visitor | null; temProp: boolean; pose: Pose; revelar: boolean
-  giro: number; p: number; x: number; z: number; rumo: number; passo: number; andar: number
+  modo: 'livre' | 'fila' | 'saindo'; senha: number; visita: Visitor; temProp: boolean; pose: Pose; revelar: boolean
+  p: number; x: number; z: number; rumo: number; passo: number; andar: number
   idade: number; reacao: Quality; vel: number; fase: number; pisca: number; humor: number
 }
 
 export interface Frente extends Peca {
-  carimbar(q: Quality, ocupado: boolean): void; chegar(v: Visitor, ocupado: boolean): void; onda(): void; vestir(l: Record<string, number>): void
+  carimbar(q: Quality, ocupado: boolean): void; /** chama quem tem a senha: a fila anda um lugar e ninguém troca de cara */ chegar(senha: number, ocupado: boolean): void; onda(): void; vestir(l: Record<string, number>): void
   /** chefe: ele está ali agora; ocupado: guichê ainda dele, inclusive na saída. */
   atualizar(dt: number, t: number, calmo: boolean, recuo: number, corredor: number, carga: number, chefe: boolean, ocupado: boolean, /** relógio do prólogo */ abertura?: number): void
 }
-export function criarFrente(primeiro: Visitor): Frente {
+/** Cada ator é uma senha. O 2º da fila é sempre o próximo a ser atendido, e é ele mesmo quem chega ao guichê. */
+export function criarFrente(senha0: number): Frente {
   const g = new Group(); g.name = 'frente'
   // todos os visitantes detalhados saem num único draw call
-  const todos = VISITORS.some(v => v.id === primeiro.id) ? VISITORS : [...VISITORS, primeiro]
+  const todos = VISITORS, primeiro = visitanteDaSenha(senha0)
   const geoPapel = new Montador().add(caixa(0.25, 0.34, 0.008), '#fffaf0').add(caixa(0.17, 0.02, 0.004), '#8b7a63', [0, 0.11, 0.006]).add(caixa(0.17, 0.012, 0.004), '#b9ab93', [0, 0.06, 0.006]).add(caixa(0.17, 0.012, 0.004), '#b9ab93', [0, 0.03, 0.006]).add(caixa(0.11, 0.06, 0.004), '#d8322a', [0.03, -0.08, 0.006], [0, 0, 0.2]).fim()
   const geoBoca = new Montador().add(toro(0.066, 0.013, PI, 18), '#7a2a22', [0, 0.02, 0], [0, 0, PI], [1, 0.75, 1]).fim()
   const corpos = todos.map(montar), geos: BufferGeometry[] = [geoPapel, geoBoca]
@@ -71,31 +73,30 @@ export function criarFrente(primeiro: Visitor): Frente {
     por('pernaE', corpo, -0.115, 0.52, 0); por('pernaD', corpo, 0.115, 0.52, 0); por('bracoE', corpo, -0.29, 1.03, 0); por('bracoD', corpo, 0.29, 1.03, 0)
     por('cabeca', cranio, 0, 0, 0); por('olhos', cranio, 0, 0.035, 0); por('sobr', cranio, 0, 0.135, 0.232); por('boca', cranio, 0, -0.115, 0.23, idBoca)
     por('papel', no.bracoD, 0, -0.56, 0.06); no.papel.rotation.x = PI / 2
-    const a: Ator = { raiz, corpo, cranio, no, inst, modo: 'livre', visita: primeiro, proxima: null, temProp: false, pose: 'solto', revelar: false, giro: 1, p: 0, x: 0, z: 0, rumo: 0, passo: 0, andar: 0, idade: 0, reacao: 'ok', vel: 0, fase: i * 1.73, pisca: 1 + (i * 1.37) % 3, humor: 0.4 }
+    const a: Ator = { raiz, corpo, cranio, no, inst, modo: 'livre', senha: 0, visita: primeiro, temProp: false, pose: 'solto', revelar: false, p: 0, x: 0, z: 0, rumo: 0, passo: 0, andar: 0, idade: 0, reacao: 'ok', vel: 0, fase: i * 1.73, pisca: 1 + (i * 1.37) % 3, humor: 0.4 }
     mostrar(a, false)
     return a
   }
   const atores = Array.from({ length: ATORES }, (_, i) => criar(i)), pt: Ponto = { x: 0, z: 0, rumo: 0 }, fila: Ator[] = []
-  let proximoIdx = Math.max(0, VISITORS.findIndex(v => v.id === primeiro.id)) + 1, frente: Ator | null = null, susto = 0, onda = -99, adianta = 0, recuoAtual = 0, corredorAtual = 0
+  let vez = senha0, frente: Ator | null = null, susto = 0, onda = -99, adianta = 0, recuoAtual = 0, corredorAtual = 0
 
   const pegar = (): Ator => {
     let velho = atores[0]!, idade = -1
     for (const a of atores) { if (a.modo === 'livre') return a; if (a.modo === 'saindo' && a.idade > idade) { velho = a; idade = a.idade } }
     return velho // todos ocupados: recicla quem saiu há mais tempo
   }
-  const entrar = (v: Visitor, p: number) => {
-    const a = pegar(); aplicar(a, v); a.modo = 'fila'; a.p = p; a.proxima = null; a.giro = 1; a.humor = 0.35; a.andar = 0; a.idade = 0
+  const entrar = (senha: number, p: number) => {
+    const a = pegar(); aplicar(a, visitanteDaSenha(senha)); a.senha = senha; a.modo = 'fila'; a.p = p; a.humor = 0.35; a.andar = 0; a.idade = 0
     lugar(p + recuoAtual, corredorAtual, pt); a.x = pt.x; a.z = pt.z; a.rumo = pt.rumo * 0.75; mostrar(a, false); a.revelar = true // só aparece com a matriz pronta
     return a
   }
-  const daVez = () => VISITORS[proximoIdx++ % VISITORS.length] ?? primeiro
-  /** Troca de identidade no meio de uma pirueta, para quem chega ser sempre o doc.visitor. */
-  const virar = (a: Ator, v: Visitor) => {
-    if (a.visita.id === v.id) { a.proxima = null; return }
-    a.proxima = v; if (a.giro >= 0.5) a.giro = 0
+  /** Partida nova ou carregada: refaz a fila a partir de uma senha. */
+  const formar = (senha: number) => {
+    for (const a of atores) { a.modo = 'livre'; mostrar(a, false) }
+    vez = senha; fila.length = 0; frente = entrar(senha, 0)
+    for (let i = 1; i < DETALHADOS; i++) fila.push(entrar(senha + i, i))
   }
-  frente = entrar(primeiro, 0)
-  for (let i = 1; i < DETALHADOS; i++) fila.push(entrar(daVez(), i))
+  formar(senha0)
 
   return {
     objeto: g,
@@ -105,14 +106,15 @@ export function criarFrente(primeiro: Visitor): Frente {
       susto = 1
       if (ocupado || !frente) return
       const a = frente; frente = null; adianta = 0.4
-      if (a.proxima) { aplicar(a, a.proxima); a.proxima = null; mostrar(a, false); a.revelar = true }
       for (const o of atores) if (o.modo === 'saindo') o.vel += 1.2 // abre caminho quando a fila voa
-      a.giro = 1; a.modo = 'saindo'; a.idade = 0; a.reacao = q; a.vel = 0.5
+      a.modo = 'saindo'; a.idade = 0; a.reacao = q; a.vel = 0.5
     },
-    chegar(v, ocupado) {
+    chegar(senha, ocupado) {
+      if (frente && frente.senha === senha) return
+      if (senha < vez || senha > vez + 1 || (!frente && senha === vez)) { formar(senha); return }
       if (ocupado) return // a vez espera o chefão sair
-      if (!frente) { frente = fila.shift() ?? entrar(v, 1); fila.push(entrar(daVez(), DETALHADOS)) }
-      adianta = 0; virar(frente, v)
+      if (frente) { frente.modo = 'saindo'; frente.idade = 0; frente.reacao = 'ok'; frente.vel = 0.5 }
+      vez = senha; frente = fila.shift()!; fila.push(entrar(senha + DETALHADOS - 1, DETALHADOS)); adianta = 0
     },
     atualizar(dt, t, calmo, recuo, corredor, carga, chefe, ocupado, abertura = 99) {
       const amp = calmo ? 0.3 : 1
@@ -171,16 +173,10 @@ export function criarFrente(primeiro: Visitor): Frente {
         no.papel.rotation.x = -0.25 - no.bracoD.rotation.x // o papel fica de frente, qualquer que seja o braço
         no.pernaE.rotation.x = ps * 0.6; no.pernaD.rotation.x = -ps * 0.6
 
-        let voltas = 0
-        if (a.giro < 1) {
-          a.giro = Math.min(1, a.giro + dt / GIRO)
-          if (a.giro >= 0.5 && a.proxima) { aplicar(a, a.proxima); a.proxima = null; mostrar(a, true) }
-          voltas = a.giro * a.giro * (3 - 2 * a.giro) * PI * 2; achata += Math.sin(a.giro * PI) * 0.12; pulo += Math.sin(a.giro * PI) * 0.07 * amp
-        }
         a.rumo = aprox(a.rumo, rumo, 10, dt)
 
         const resp = Math.sin(t * 2.1 + f) * 0.012 * amp, sy = 1 + resp - achata + Math.min(0.08, pulo * 0.35), sx = 1 - resp * 0.5 + achata * 0.55 - Math.min(0.04, pulo * 0.18)
-        a.raiz.position.x = a.x; a.raiz.position.z = a.z; a.raiz.rotation.y = a.rumo + voltas
+        a.raiz.position.x = a.x; a.raiz.position.z = a.z; a.raiz.rotation.y = a.rumo
         a.corpo.position.y = pulo; a.corpo.scale.set(sx, sy, sx); a.corpo.rotation.set(naFila ? a.andar * 0.06 : 0.08, 0, curva + ps * 0.035)
         a.cranio.rotation.set(aprox(a.cranio.rotation.x, olharX, 11, dt), aprox(a.cranio.rotation.y, olharY, naFila ? 9 : 30, dt), Math.sin(t * 1.1 + f * 1.4) * 0.04 * amp - ps * 0.03)
 
@@ -195,8 +191,8 @@ export function criarFrente(primeiro: Visitor): Frente {
         a.raiz.updateMatrixWorld(true)
         for (let k = 0; k < PARTES.length; k++) { const p = PARTES[k]!; if (p !== 'prop' || a.temProp) lote.setMatrixAt(a.inst[p], no[p].matrixWorld) }
         if (a.revelar) { a.revelar = false; mostrar(a, true) }
-        // cada visitante tem sempre o mesmo gosto para chapéu
-        const gosto = Math.max(0, VISITORS.indexOf(a.visita)) % (donos.length + 1)
+        // só um em cada sete vai de chapéu, e a senha decide qual: ninguém troca de chapéu no caminho
+        const gosto = a.senha % 7 === 3 && donos.length ? Math.floor(a.senha / 7) % donos.length : -1
         if (donos[gosto]) mc.multiplyMatrices(a.cranio.matrixWorld, desce).toArray(donos[gosto]!.instanceMatrix.array, s16)
         const e = 1 - pulo * 1.6
         ms[s16] = e; ms[s16 + 5] = 1; ms[s16 + 10] = e; ms[s16 + 12] = a.x; ms[s16 + 13] = CHAO + 0.008; ms[s16 + 14] = a.z; ms[s16 + 15] = 1

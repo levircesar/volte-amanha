@@ -46,7 +46,8 @@ export const PAGINAS: Pagina[] = [
     { icone: '🕔', forte: 'Sexta, 16h59.', texto: 'Tudo mais rápido, ganho maior e a tinta não acaba. Carimbe!' },
     { icone: '🖥️', forte: 'Sistema fora do ar.', texto: 'Bata no monitor até voltar: paga prêmio. Se deixar, ele volta sozinho.' },
     { icone: '🐕', forte: 'Caramelo.', texto: 'Um toque nele rende prêmio. Se for embora, um dia ele volta.' },
-    { icone: '🙋', forte: 'Seu Osvaldo.', texto: `Traz uma perguntinha aos ${lista(CHEFES.map(c => fmt(c.em)))} atendidos. Responda carimbando, e o verde responde mais. Se o tempo acabar, ele volta depois.` },
+    { icone: '🏃', forte: 'Fura-fila, ventania e telefone.', texto: 'Largue o carimbo e clique no alvo até acabar. Paga prêmio e leva gente da fila. Com tudo automático, aparecem mais.' },
+    { icone: '🙋', forte: 'Seu Osvaldo.', texto: `Traz uma perguntinha aos ${lista(CHEFES.map(c => fmt(c.em)))} atendidos. Enquanto está ali, a fila trava, mas o ganho dobra. Responda carimbando: o verde responde mais. Se o tempo acabar, ele volta depois. No ramo Equipe, o Caio e a Bia ajudam a despachar ele.` },
   ] },
   { id: 'finais', aba: 'Finais', titulo: `São ${FINAIS.length} finais`, itens: [
     { icone: '👥', forte: 'Quer a fila andando mais rápido?', texto: 'O ramo Fila, no meio, é o que tira mais gente por carimbada. O número verde diz quanto.' },
@@ -74,10 +75,13 @@ export const PAGINAS: Pagina[] = [
 export const FILA_CHEIA = TOTAL_QUEUE
 
 /** Dicas de primeira vez, em ordem de prioridade. Até ~60 caracteres; as condições ficam em ui/ajuda/Dicas.tsx. */
-export type DicaId = 'chefe' | 'sexta' | 'sistema' | 'caramelo' | 'segurar' | 'lados' | 'poder' | 'carreira' | 'ramo' | 'recarregar' | 'parada'
+export type DicaId = 'chefe' | 'sexta' | 'sistema' | 'caramelo' | 'furafila' | 'ventania' | 'telefone' | 'segurar' | 'lados' | 'poder' | 'carreira' | 'ramo' | 'recarregar' | 'parada'
 export interface DadosDica { teclado: boolean; cada: number; ramo: string }
 export const DICAS: Record<DicaId, (d: DadosDica) => string> = {
-  chefe: () => 'Carimbe para responder. No verde, vale mais!',
+  chefe: () => 'A fila travou! Carimbe para responder. O verde vale mais',
+  furafila: () => 'Ele aparece atrás do balcão. Clique antes que ele suma',
+  ventania: () => 'Clique em cada papel voando',
+  telefone: () => 'Só dá para atender quando ele está tocando',
   sexta: () => 'Na sexta, a tinta não acaba. Carimbe sem dó!',
   sistema: () => 'Procure o monitor com a seta em cima e bata nele',
   caramelo: () => 'Um toque no Caramelo já rende um prêmio',

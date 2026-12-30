@@ -128,19 +128,12 @@ export const texCartazes = () => tela(2048, 1024, c => {
   })
 })
 
-// painel de senha, 7 segmentos
-const SEG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg']
-const DW = 52, DH = 106, DE = 10, DM = DH / 2
-const CAIXAS = Object.entries({
-  a: [DE, 0, DW - 2 * DE, DE], g: [DE, DM - DE / 2, DW - 2 * DE, DE], d: [DE, DH - DE, DW - 2 * DE, DE],
-  f: [0, 7, DE, DM - DE], b: [DW - DE, 7, DE, DM - DE], e: [0, DM + 3, DE, DM - DE], c: [DW - DE, DM + 3, DE, DM - DE],
-} satisfies Record<string, [number, number, number, number]>)
-export function pintarSenha(c: CanvasRenderingContext2D, atendidos: number) {
+/** Painel do guichê: um letreiro que comenta o jogo. Quem conta a fila é só o cartão do HUD. */
+export function pintarPainel(c: CanvasRenderingContext2D, texto: string) {
   c.fillStyle = '#170b09'; c.fillRect(0, 0, 512, 192)
   c.fillStyle = '#ffc93c'; c.textBaseline = 'middle'; c.font = '900 40px system-ui, sans-serif'
   c.textAlign = 'left'; c.fillText('SENHA', 24, 32); c.textAlign = 'right'; c.font = '700 24px system-ui, sans-serif'; c.fillText('GUICHÊ 1 DE 1', 488, 33)
-  const s = String(Math.floor(atendidos)).padStart(7, '0')
-  for (let i = 0; i < 7; i++) for (const [k, [a, b, l, t]] of CAIXAS) {
-    c.fillStyle = SEG[s.charCodeAt(i) - 48]!.includes(k) ? '#ff5a36' : '#3a1511'; c.fillRect(26 + i * 67 + a, 66 + b, l, t)
-  }
+  let tam = 104; do c.font = `900 ${tam -= 4}px ui-monospace, Menlo, Consolas, monospace`; while (c.measureText(texto).width > 468 && tam > 30)
+  c.fillStyle = '#ff5a36'; c.textAlign = 'center'; c.fillText(texto, 256, 126)
+  c.fillStyle = 'rgba(23, 11, 9, .55)'; for (let k = 62; k < 192; k += 6) c.fillRect(0, k, 512, 2) // linhas de luz
 }

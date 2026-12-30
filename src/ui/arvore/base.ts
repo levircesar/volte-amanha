@@ -16,6 +16,7 @@ export const RAMOS: Record<Branch, { nome: string; cor: string; icone: string; /
   dinheiro: { nome: 'Dinheiro', cor: '#94600a', icone: '💰', diz: 'Mais coxinhas por pessoa' },
   braco: { nome: 'Braço', cor: '#b3261e', icone: '💪', diz: 'Carimbar mais rápido' },
   tinta: { nome: 'Tinta', cor: '#24469c', icone: '🖋️', diz: 'O verde paga mais' },
+  papel: { nome: 'Papel', cor: '#4d5a66', icone: '📄', diz: 'Maço maior e premiado' },
   equipe: { nome: 'Equipe', cor: '#a5316f', icone: '🧑‍💻', diz: 'Contrate e promova' },
   jeitinho: { nome: 'Jeitinho', cor: '#6f3b95', icone: '🤝', diz: 'Sorte e crítico' },
   cafe: { nome: 'Café', cor: '#7a4519', icone: '☕', diz: 'Combo e Sexta 16h59' },

@@ -63,7 +63,10 @@ function Stamp({ lado }: { lado: 1 | -1 }) {
     const duas = !!useGame.getState().levels.duasmaos
     // com duas mãos: a esquerda molha (a almofada é do lado dela), a direita busca papel
     const minha = !duas || (live.phase === 'molhando' ? lado < 0 : live.phase === 'pegando' ? lado > 0 : vezDe(lado))
-    if (!minha) { // acabou de bater ou espera a vez: sai para o lado, já erguida
+    const evento = useGame.getState().event?.kind, livre = !live.held && (evento === 'furafila' || evento === 'ventania' || evento === 'telefone')
+    if (livre && live.phase === 'charging') { // evento de clicar: larga o carimbo de lado, para não tapar o alvo
+      s.sq.target = 1; s.x = damp(s.x, REST.x * lado * 1.25, 9, dt); s.z = damp(s.z, 1.25, 9, dt); s.y = damp(s.y, 0.3, 9, dt); s.rz = damp(s.rz, -0.12 * lado, 9, dt); s.from = s.y
+    } else if (!minha) { // acabou de bater ou espera a vez: sai para o lado, já erguida
       s.sq.target = 1; s.x = damp(s.x, REST.x * lado * 1.12, 15, dt); s.z = damp(s.z, REST.z, 15, dt)
       s.y = damp(s.y, 0.62, 17, dt); s.rz = damp(s.rz, -0.16 * lado, 12, dt); s.from = s.y
     } else if (duas && live.phase === 'cooldown') { // a outra ainda está saindo e esta já vem

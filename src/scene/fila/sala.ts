@@ -3,7 +3,7 @@ import type { CanvasTexture } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CHAO, Montador, caixa, capsula, cilindro, esfera, liberarTudo, sorteio, toro } from './geo.ts'
 import type { Peca, V3 } from './geo.ts'
-import { N_CARTAZES, pintarSenha, tela, texCartazes, texCeu, texFeixe, texHalo, texParede, texPiso, texRelogio, uvCartaz } from './texturas.ts'
+import { N_CARTAZES, pintarPainel, tela, texCartazes, texCeu, texFeixe, texHalo, texParede, texPiso, texRelogio, uvCartaz } from './texturas.ts'
 
 const PI = Math.PI
 const FUNDO = -14, FRENTE = 2.6, TETO = 2.8, ALT = TETO - CHAO, PORTA = 1.4, PORTA_ALTO = 1.5, COMP = FRENTE - FUNDO, MEIO = (FRENTE + FUNDO) / 2
@@ -94,7 +94,7 @@ function mobilia() {
   return m.fim()
 }
 
-export interface Sala extends Peca { atualizar(dt: number, t: number, calmo: boolean, atendidos: number, sexta: boolean): void; piscar(): void }
+export interface Sala extends Peca { atualizar(dt: number, t: number, calmo: boolean, /** o que o letreiro do guichê diz agora */ letreiro: string, sexta: boolean): void; piscar(): void }
 export function criarSala(): Sala {
   const g = new Group(), halo = texHalo(); g.name = 'sala'
   const por = (geo: BufferGeometry, mat: MeshBasicMaterial | MeshStandardMaterial, p: V3 = [0, 0, 0], sombra = false) => { const o = new Mesh(geo, mat); o.position.set(...p); o.receiveShadow = sombra; g.add(o); return o }
@@ -123,7 +123,7 @@ export function criarSala(): Sala {
   por(mergeGeometries(cartazes), new MeshStandardMaterial({ map: texCartazes(), roughness: 0.85 }))
 
   let ctx: CanvasRenderingContext2D | null = null
-  const texLed: CanvasTexture = tela(512, 192, c => { ctx = c; pintarSenha(c, 0) }), matLed = new MeshBasicMaterial({ map: texLed, toneMapped: false })
+  const texLed: CanvasTexture = tela(512, 192, c => { ctx = c; pintarPainel(c, 'PRÓXIMO!') }), matLed = new MeshBasicMaterial({ map: texLed, toneMapped: false })
   por(new PlaneGeometry(1.08, 0.405), matLed, [LED[0], LED[1], LED[2] + 0.075])
 
   // relógio
@@ -163,13 +163,12 @@ export function criarSala(): Sala {
   // paradas não precisam recalcular a matriz
   g.traverse(o => { if (o !== ventilador && o !== hora && o !== minuto && o !== segundo) { o.updateMatrix(); o.matrixAutoUpdate = false } })
 
-  let ultimo = 0, espera = 0, flash = 0, min = 58
+  let ultimo = '', flash = 0, min = 58
   return {
     objeto: g,
     piscar() { flash = 1 },
-    atualizar(dt, t, calmo, atendidos, sexta) {
-      espera -= dt
-      if (espera <= 0 && atendidos !== ultimo && ctx) { ultimo = atendidos; espera = 0.1; pintarSenha(ctx, atendidos); texLed.needsUpdate = true }
+    atualizar(dt, t, calmo, letreiro, sexta) {
+      if (letreiro !== ultimo && ctx) { ultimo = letreiro; pintarPainel(ctx, letreiro); texLed.needsUpdate = true }
       flash = Math.max(0, flash - dt * 4); matLed.color.setScalar(1 + (calmo ? 0.15 : 0.7) * flash)
       ventilador.rotation.y += dt * (calmo ? 0.5 : sexta ? 9 : 2.6)
       // o ponteiro dos segundos tenta, tenta, e volta; só a Sexta chega às 16h59

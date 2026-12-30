@@ -31,6 +31,7 @@ export function FxClock() {
       on('encosta', t => { fx.trauma = Math.max(fx.trauma, t === 'papel' ? 0.42 : 0.22); fx.hopId++; fx.hopPow = t === 'papel' ? 0.7 : 0.35 }),
       on('abertura', n => { if (n >= CENAS.length - 1) fx.trauma = 0.9; else if (n === 5) fx.trauma = Math.max(fx.trauma, 0.4) }),
       on('bossStart', () => { fx.trauma = Math.max(fx.trauma, 0.55) }),
+      on('eventHit', () => { fx.trauma = Math.max(fx.trauma, 0.2) }), on('carimboFinal', () => { fx.trauma = 1 }),
       on('systemHit', () => { fx.trauma = Math.max(fx.trauma, 0.28) }),
     ]
     return () => { mq?.removeEventListener('change', h); offs.forEach(f => f()) }

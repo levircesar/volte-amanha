@@ -12,6 +12,6 @@ export const CENAS: Cena[] = [
 ]
 /** Quanto a pessoa do lugar i já andou da porta até o lugar dela: 0 = ainda não entrou, 1 = chegou. */
 export function entrada(i: number, t: number): number {
-  const [comeca, dura] = i < 1 ? [4.7, 3] : i < 2 ? [8.3, 2.4] : i < 8 ? [11.3 + (i - 2) * 0.34, 2] : [13.7 + (i - 8) * 0.03, 1.8]
+  const [comeca, dura] = i < 1 ? [4.7, 3] : i < 2 ? [8.3, 2.4] : i < 14 ? [11.3 + (i - 2) * 0.2, 2] : [13.7 + (i - 14) * 0.03, 1.8]
   return Math.min(1, Math.max(0, (t - comeca) / dura))
 }

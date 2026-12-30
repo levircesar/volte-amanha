@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { actions, bloqueado, comboMult, fmt, isUnlocked, AUTO, DECRETO_RECARGA, falta, live, TOTAL_QUEUE, upgradeCost, useGame, type State, porClique as genteClique } from '../game/engine.ts'
+import { actions, bloqueado, filaTravada, TRAVADA_PAGA, comboMult, fmt, isUnlocked, AUTO, DECRETO_RECARGA, falta, live, TOTAL_QUEUE, upgradeCost, useGame, type State, porClique as genteClique } from '../game/engine.ts'
 import { on } from '../game/bus.ts'
 import type { Doc } from '../game/types.ts'
 import { UPGRADES } from '../content/upgrades.ts'
@@ -31,9 +31,11 @@ function Vales() {
   </div>
 }
 
+/** A batida e os poderes dela chegam juntos; acima disto já é outro clique. */
+const MESMO_CLIQUE_MS = 40
 /** O número desce rolando e o tamanho da leva salta ao lado: é a recompensa principal do clique. */
 function Fila() {
-  const served = useGame(s => s.served)
+  const served = useGame(s => s.served), travada = useGame(filaTravada)
   const conta = useRef<HTMLElement>(null), leva = useRef<HTMLElement>(null), cartao = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let visto = useGame.getState().served, id = 0, soma = 0, antes = 0
@@ -47,7 +49,7 @@ function Fila() {
     let nivelAntes = 0
     const saiu = (n: number) => {
       const el = leva.current; if (n <= 0 || !el) return
-      const t = performance.now(), segue = t - antes < 750; soma = segue ? soma + n : n; antes = t // cliques seguidos somam na mesma leva
+      const t = performance.now(), segue = t - antes < 750; soma = t - antes < MESMO_CLIQUE_MS ? soma + n : n; antes = t // só o que este clique tirou: a batida e os poderes que ela soltou
       const nivel = soma >= 20_000 ? 4 : soma >= 1000 ? 3 : soma >= 80 ? 2 : soma >= 10 ? 1 : 0
       const estoura = !segue || nivel > nivelAntes; nivelAntes = nivel // salto grande só quando nasce ou sobe de faixa
       el.textContent = `−${inteiro(soma)}`; el.className = `leva leva-${nivel}`
@@ -61,12 +63,13 @@ function Fila() {
   }, [])
   const acabou = served >= TOTAL_QUEUE, prox = MILESTONES.find(m => m.at > served)?.at ?? TOTAL_QUEUE
   const base = MILESTONES.filter(m => m.at <= served).at(-1)?.at ?? 0, parte = acabou ? 1 : (served - base) / (prox - base)
-  return <div className="papel fila" ref={cartao}>
-    <div className="fila-topo"><small>Fila restante</small><strong ref={conta} /></div>
+  return <div className={'papel fila' + (travada ? ' travada' : '')} ref={cartao}>
+    <small>Fila</small><strong ref={conta} />
     <b className="leva" ref={leva} aria-hidden="true" />
     <div className="barra" role="progressbar" aria-label="Até o próximo prêmio" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(parte * 100)}><i key={prox} style={{ transform: `scaleX(${parte})` }} /></div>
     <small className="meta">{acabou ? <span>Fila zerada!</span>
-      : <><span>🎁 Prêmio em <b>{inteiro(prox - served)}</b></span><span>{porcento(served)} da fila</span></>}</small>
+      : travada ? <span className="cadeado">🔒 Travou! Ganho ×{TRAVADA_PAGA}</span>
+      : <span title={`Próximo prêmio em ${inteiro(prox - served)} pessoas. Já foi ${porcento(served)} da fila.`}>🎁 <b>{inteiro(prox - served)}</b></span>}</small>
   </div>
 }
 

@@ -128,7 +128,8 @@ export default function Osvaldo() {
   useFrame((_, delta) => {
     const g = fora.current, r = raiz.current, cp = corpo.current, cb = cabeca.current, im = inst.current
     if (!g || !r || !cp || !cb || !im) return
-    const s = st.current, dt = Math.min(delta, 0.05), boss = useGame.getState().boss, calmo = menosMovimento()
+    const s = st.current, boss = useGame.getState().boss, calmo = menosMovimento()
+    let dt = Math.min(delta, 0.05)
     if (boss && s.modo !== 'ativo') {
       s.modo = 'ativo'; s.t = 0; s.fala = 2.6; s.q = s.qv = s.dedo = s.acena = s.ombros = s.ler = s.x = s.yaw = s.anda = s.marcas = s.sobe = s.riso = 0
       s.z = BASE_Z; s.tam = mistura(0.6, 1, boss.hp / boss.max)
@@ -136,6 +137,7 @@ export default function Osvaldo() {
     }
     if (s.modo === 'fora') { aquecer(g, quadros); return }
     if (s.modo === 'ativo' && !boss) { s.modo = 'fora'; g.visible = false; return } // jogo reiniciado
+    if (s.modo !== 'ativo') dt *= useGame.getState().stats.bossExit // o Caio leva ele até a porta
     s.t += dt; s.relogio += dt
     const t = s.t, w = s.relogio
     let some = 1, yawAlvo = 0, vel = 0, murcha = 0, dedoAlvo = 0, acenaAlvo = 0, ombrosAlvo = 0, lerAlvo = 0, risoAlvo = 0, treme = 0

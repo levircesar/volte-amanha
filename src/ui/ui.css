@@ -114,11 +114,11 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
 .vales-valor strong, .fila strong { font-variant-numeric: tabular-nums }
 .vales small { display: block; color: var(--apagada) }
 .vales .equipe { margin-top: 3px; padding-top: 3px; border-top: 1px dashed var(--apagada); color: var(--verde-esc); font-weight: 700 }
-.fila { padding: 8px 14px 7px; rotate: .5deg }
-.fila-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px }
-.fila-topo strong { font: 700 24px/1.1 var(--maquina); color: var(--azul) }
+.fila { justify-self: center; display: flex; align-items: baseline; gap: 10px; margin-top: -16px; padding: 6px 14px 10px; white-space: nowrap; border-radius: 0 0 8px 8px } /* faixa fina presa no topo; a barra é a borda de baixo */
+.fila strong { min-width: 7ch; text-align: right; font: 700 21px/1.1 var(--maquina); color: var(--azul) }
+.fila .barra { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; border-width: 2px 0 0; border-radius: 0 0 5px 5px }
 .fila .barra > i { background: var(--verde-esc) }
-.meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; font-size: 13px }
+.meta { font-size: 13px }
 .botoes { justify-self: end; position: relative; display: flex; gap: 10px }
 .btn-arvore { position: relative; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; background: var(--amarelo); box-shadow: 0 4px 0 var(--tinta) }
 .btn-arvore > span:first-child { font-size: 22px }
@@ -177,7 +177,7 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
 .flutua.critico b { padding: 0 .2em; border: .08em solid; border-radius: .12em; background: rgba(255, 253, 244, .85) }
 
 /* avisos */
-.avisos { position: absolute; z-index: 20; top: calc(186px + var(--st)); left: 50%; translate: -50% 0; width: min(470px, calc(100% - 32px)); display: flex; flex-direction: column; align-items: center; gap: 10px }
+.avisos { position: absolute; z-index: 20; top: calc(124px + var(--st)); left: 50%; translate: -50% 0; width: min(470px, calc(100% - 32px)); display: flex; flex-direction: column; align-items: center; gap: 10px }
 .aviso { width: 100%; padding: 9px 14px 10px; rotate: -.6deg; animation: ui-cai .35s cubic-bezier(.2, 1.4, .4, 1) }
 .aviso-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 12px }
 .aviso-linha strong { font-size: 18px; line-height: 1.2 }
@@ -189,6 +189,12 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
 .ev-sexta .barra > i { background: var(--vermelho) }
 .ev-sistema { background: var(--azul); color: #fff }
 .ev-sistema .barra > i { background: var(--amarelo) }
+.ev-furafila { background: #d8322a; color: #fff }
+.ev-ventania { background: #2f7fb5; color: #fff }
+.ev-telefone { background: #2f6b4f; color: #fff }
+.ev-furafila .barra > i, .ev-ventania .barra > i, .ev-telefone .barra > i { background: var(--amarelo) }
+.fila.travada .barra > i { background: var(--vermelho) }
+.meta .cadeado { color: var(--vermelho-esc); font-weight: 700 }
 .ev-caramelo { background: #f2c078 }
 .ev-caramelo .barra > i { background: #7a4414 }
 .pancadas { display: flex; align-items: center; gap: 5px; margin-top: 6px }
@@ -200,6 +206,7 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
 .chefe .barra { height: 15px }
 .chefe .barra > i { background: var(--vermelho) }
 .pergunta { font-style: italic; font-size: 16px }
+.ajudantes { display: block; margin-top: 3px; color: var(--verde-esc); font-weight: 700 }
 .recados { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px }
 .recado { padding: 9px 16px; font-weight: 700; text-align: center; rotate: .7deg; animation: ui-cai .35s cubic-bezier(.2, 1.4, .4, 1) }
 .recado.bom { background: #d9efdc }
@@ -213,7 +220,13 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
 .legenda { width: min(820px, 100%); min-height: 96px; display: grid; place-items: center; padding: 0 20px; text-align: center }
 .legenda p { font-size: clamp(20px, 3.2vw, 30px); line-height: 1.3; font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 10px #000, 0 0 3px #000; text-wrap: balance; animation: ui-legenda .45s both }
 .legenda .remate { padding: 6px 22px; font: 400 clamp(30px, 6vw, 56px)/1.1 var(--carimbo); color: var(--vermelho-esc); background: #fdf6e3; border-width: 6px; text-shadow: none; animation: ui-carimba .38s cubic-bezier(.3, 0, .2, 1) both }
-.cinema-pe { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 14px calc(18px + var(--sr)) calc(16px + var(--sb)) calc(18px + var(--sl)) }
+.legenda .arma { font-size: clamp(28px, 5vw, 48px) }
+.volte { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 26px; padding: 20px; text-align: center; pointer-events: none; background: radial-gradient(closest-side, rgba(253, 246, 227, .94), rgba(253, 246, 227, .8) 55%, rgba(253, 246, 227, 0)); animation: ui-aparece .12s }
+.volte strong { padding: .14em .3em .16em; border: .09em solid var(--vermelho); border-radius: .14em; outline: .03em solid var(--vermelho); outline-offset: -.17em; color: var(--vermelho); font: 400 clamp(64px, 15vw, 190px)/.98 var(--carimbo); text-transform: uppercase; rotate: -7deg; filter: url(#tinta-gasta); animation: ui-volte .42s cubic-bezier(.5, 0, .2, 1) both }
+.volte small { max-width: 90%; font: 700 clamp(16px, 2.4vw, 24px)/1.3 var(--maquina); color: var(--azul); rotate: -2deg; text-wrap: balance; animation: ui-legenda .4s .9s both }
+.volte small::before { content: 'Motivo: ' }
+@keyframes ui-volte { from { opacity: 0; transform: scale(4.5) } 55% { opacity: 1; transform: scale(.9) } 72% { transform: scale(1.04) rotate(1deg) } to { opacity: 1; transform: none } }
+.cinema-pe { position: relative; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 14px calc(18px + var(--sr)) calc(16px + var(--sb)) calc(18px + var(--sl)) }
 .cinema-pe span { display: flex; gap: 7px }
 .cinema-pe i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff }
 .cinema-pe .foi { background: #fff }
@@ -250,10 +263,12 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
 
 @media (max-width: 820px) and (min-height: 501px) {
   .hud { grid-template-columns: 1fr auto; gap: 10px; top: calc(10px + var(--st)); left: calc(12px + var(--sl)); right: calc(12px + var(--sr)) }
-  .fila { grid-column: 1 / -1; grid-row: 2 }
+  .fila { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-top: 0; border-radius: 6px }
   .vales { min-width: 126px; padding: 5px 12px }
   .vales-valor { font-size: 25px }
-  .avisos { top: calc(246px + var(--st)); width: min(470px, calc(100% - 24px)) } /* logo abaixo da leva */
+  .avisos:has(.aviso) { top: calc(144px + var(--st)) }
+  .chefe .aviso-linha strong { font-size: 15px }
+  .avisos { top: calc(204px + var(--st)); width: min(470px, calc(100% - 24px)) } /* logo abaixo da leva */
   .flutua.poderes { top: 41% }
   .flutua.ganho { top: 49% }
   .balao { top: calc(276px + var(--st)); left: calc(12px + var(--sl)); max-width: min(200px, 54vw); font-size: 14px }
@@ -291,10 +306,9 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
   .vales-valor { font-size: 21px }
   .vales small { font-size: 12px }
   .vales small:not(.equipe) { display: none }
-  .fila { padding: 4px 10px }
-  .fila-topo { margin-bottom: 2px }
-  .fila-topo strong { font-size: 18px }
-  .meta { font-size: 12px; margin-top: 1px }
+  .fila { margin-top: -10px; padding: 4px 10px 8px }
+  .fila strong { font-size: 18px }
+  .meta { font-size: 12px }
   .btn-arvore .rotulo { display: none }
   .avisos { top: calc(80px + var(--st)); left: calc(12px + var(--sl)); translate: none; width: min(270px, 33vw); gap: 6px } /* ao lado da leva, não em cima */
   .combo span { white-space: nowrap }
@@ -443,3 +457,9 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
 .aviso-som { position: absolute; z-index: 65; left: 50%; top: calc(8px + var(--st)); translate: -50% 0; margin: 0; padding: 5px 16px; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--tinta); background: var(--amarelo); border: 2px solid var(--tinta); border-radius: 99px; pointer-events: none; animation: ui-sobe .4s 1s both }
 
 @media (min-width: 900px) { .album-lista li:last-child:nth-child(3n + 1) { grid-column: 1 / -1 } .album-lista li:last-child:nth-child(3n + 2) { grid-column: span 2 } }
+/* telas largas: o cartão do evento e o do Seu Osvaldo ficam de lado, porque o alvo (e a cara dele) está no meio */
+@media (min-width: 1000px) and (min-height: 501px) {
+  .avisos:has(.aviso) { top: calc(124px + var(--st)); left: calc(16px + var(--sl)); translate: none; width: min(360px, 28vw); align-items: flex-start }
+  .aviso .aviso-linha strong { font-size: 16px }
+  .jogo:has(.aviso) .balao { display: none }
+}

@@ -22,7 +22,9 @@ export default function Album() {
       <span className="releitura-icone" aria-hidden="true">{aberto.icone}</span>
       <h2>{aberto.nome}</h2>
       {aberto.frases.slice(0, -1).map((f, i) => <p key={i}>{f}</p>)}
-      <p className="remate">{aberto.frases.at(-1)}</p>
+      <p><b>{aberto.frases.at(-1)}</b></p>
+      <p className="remate">VOLTE AMANHÃ</p>
+      <p className="nota">{aberto.motivo}</p>
       <button className="btn btn-papel" onClick={() => { clique(); setAberto(null) }}>Fechar</button>
     </Dialogo>}
   </section>

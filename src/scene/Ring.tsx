@@ -6,7 +6,10 @@ import { fx } from './fx.tsx'
 import { G, damp } from './kit.tsx'
 
 const SIZE = 4.2
-const vert = `varying vec2 vP; void main(){ vP=(uv-.5)*${SIZE.toFixed(2)}; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`
+/** Quanto o anel passa à frente do que está deitado na mesa: vence o leque de papéis, mas perde para o carimbo e a mão, que ficam bem mais altos. Só a profundidade muda, não o desenho. */
+const FRENTE = 0.35
+const vert = `varying vec2 vP; void main(){ vP=(uv-.5)*${SIZE.toFixed(2)}; vec4 v=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*v;
+  vec4 p=projectionMatrix*vec4(v.xyz*(1.-${FRENTE}/length(v.xyz)),1.); gl_Position.z=p.z/p.w*gl_Position.w; }`
 // Carga 1.0 fica ao meio-dia; o ponteiro anda no sentido horário e depois do meio-dia passou do ponto (vermelho).
 const frag = `
 varying vec2 vP; uniform float uC,uW,uA,uHit,uT;
