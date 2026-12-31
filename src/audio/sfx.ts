@@ -1,4 +1,4 @@
-import { live, useGame } from '../game/engine.ts'
+import { duracaoFecho, live, useGame } from '../game/engine.ts'
 import type { EventKind, GameEvents, Rarity } from '../game/types.ts'
 import { cuica } from './music.ts'
 import { duck, hz, noise, now, ready, tone } from './synth.ts'
@@ -164,6 +164,20 @@ export function carimboFinal() {
   tone({ t, dur: 0.9, a: 0.002, g: 0.95, f: [[0, 170], [0.12, 62], [0.9, 38]] })
   noise({ t, dur: 0.22, a: 0.001, g: 0.8, filter: 'lowpass', cut: 900 })
   noise({ t: t + 0.03, dur: 0.7, a: 0.01, g: 0.16, filter: 'bandpass', cut: 420, q: 0.8 })
+}
+
+/** 17h: a sineta, as luzes e o carimbo na folha de ponto, no compasso de Fechamento.tsx. */
+export function fimDia({ dia }: GameEvents['fimDia']) {
+  if (!ready()) return
+  const t = now(), k = duracaoFecho(dia) / 4.5; duck(0.2, 1.2 * k)
+  for (let i = 0; i < 7; i++) bell(t + i * 0.09, 1480, 0.09, 0.25)
+  tone({ t: t + 0.75 * k, dur: 0.12, g: 0.22, f: [[0, 190], [0.12, 60]] }) // o disjuntor
+  stamp(t + 1.3 * k + 0.12, 0.8, 1.15)
+  noise({ t: t + 2.6 * k, dur: 0.16, a: 0.02, g: 0.2, filter: 'highpass', cut: 2600 }) // a folhinha
+}
+export function diaNovo() {
+  if (!ready()) return
+  const t = now(); [67, 71, 74, 79].forEach((m, i) => bell(t + i * 0.1, hz(m), 0.11, 0.5))
 }
 
 export function eventStart(k: EventKind) {

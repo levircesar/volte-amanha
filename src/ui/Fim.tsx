@@ -1,26 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { actions, useGame } from '../game/engine.ts'
 import { FINAIS } from '../content/finais.ts'
+import { aberturaDoFim, classeDosDias } from '../content/expediente.ts'
 import { Relatorio } from './Relatorio.tsx'
 import { emit } from '../game/bus.ts'
 import { clique, duracao } from './util.ts'
 
 /** Compasso da cena 3D: a última frase bate junto com o remate visual, que cai entre 8 e 9,5 s. */
-const ESPERA = 1000, REMATE = 8500, REMATE_FICA = 3200, CARIMBO_FICA = 5200
+const ESPERA = 1900, REMATE = 8500, REMATE_FICA = 3200, CARIMBO_FICA = 5200
 /** Quem termina o jogo está clicando sem parar: cada legenda ignora cliques por um instante. */
 const TRAVA = 900
 
 let inedito = true
 useGame.subscribe((s, antes) => { if (s.ended && !antes.ended && s.final) inedito = !antes.finais.includes(s.final) })
 
-const classificar = (seg: number) => seg < 45 * 60 ? { nome: 'Suspeito de Eficiência', nota: 'Rápido demais. Abriram uma sindicância.' }
-  : seg <= 75 * 60 ? { nome: 'Servidor Exemplar', nota: 'No prazo. O prazo foi definido depois.' }
-  : { nome: 'Patrimônio da Repartição', nota: 'Já tem plaqueta de tombamento nas costas.' }
-
 export default function Fim() {
-  const id = useGame(s => s.final)
+  const id = useGame(s => s.final), dias = useGame(s => s.dia)
   const final = FINAIS.find(f => f.id === id) ?? FINAIS[0]!
-  const [passo, setPasso] = useState(-1) // -1 = só a cena; n de frases = o carimbo; depois, a folha
+  const [passo, setPasso] = useState(-1) // -1 = a cena e a frase do dia; n de frases = o carimbo; depois, a folha
   const total = final.frases.length, carimbo = passo === total, folha = passo > total
   const caixa = useRef<HTMLDivElement>(null), desde = useRef(0)
   useEffect(() => { desde.current = performance.now(); if (!folha) caixa.current?.focus({ preventScroll: true }) }, [passo, folha])
@@ -39,8 +36,8 @@ export default function Fim() {
   }, [total])
   if (folha) return <Folha />
   return <div className={'cinema' + (carimbo ? ' batido' : '')} role="dialog" aria-modal="true" aria-label={`Final: ${final.nome}`} tabIndex={-1} ref={caixa} onClick={avancar}>
-    <div className="legenda" aria-live="polite">{passo >= 0 && !carimbo && <p key={passo} className={passo === total - 1 ? 'arma' : ''}>{final.frases[passo]}</p>}</div>
-    {carimbo && <div className="volte" role="status"><strong>Volte<br />amanhã</strong><small>{final.motivo}</small></div>}
+    <div className="legenda" aria-live="polite">{passo < 0 && <p>{aberturaDoFim(dias)}</p>}{passo >= 0 && !carimbo && <p key={passo} className={passo === total - 1 ? 'arma' : ''}>{final.frases[passo]}</p>}</div>
+    {carimbo && <div className="volte" role="status"><strong>Volte<br />amanhã</strong><em>Dia {dias}</em><small>{final.motivo}</small></div>}
     <div className="cinema-pe">
       <span aria-hidden="true">{final.frases.map((_, i) => <i key={i} className={i <= passo ? 'foi' : ''} />)}</span>
       <button className="btn btn-pular" onClick={e => { e.stopPropagation(); clique(); pular() }}>{carimbo ? 'Ver relatório' : 'Pular cena'}</button>
@@ -50,8 +47,8 @@ export default function Fim() {
 
 function Folha() {
   const id = useGame(s => s.final), vistos = useGame(s => s.finais)
-  const tempo = useGame(s => Math.floor(s.playSeconds))
-  const final = FINAIS.find(f => f.id === id) ?? FINAIS[0]!, classe = classificar(tempo)
+  const tempo = useGame(s => Math.floor(s.playSeconds)), dias = useGame(s => s.dia)
+  const final = FINAIS.find(f => f.id === id) ?? FINAIS[0]!, classe = classeDosDias(dias)
   const n = FINAIS.filter(f => vistos.includes(f.id)).length, falta = FINAIS.find(f => !vistos.includes(f.id))
   const caixa = useRef<HTMLDivElement>(null)
   useEffect(() => { caixa.current?.focus({ preventScroll: true }) }, [])
@@ -61,7 +58,7 @@ function Folha() {
       <p className="fim-conta">{inedito ? <>Final <b>{n} de {FINAIS.length}</b> descoberto</> : <>Final repetido · <b>{n} de {FINAIS.length}</b> no álbum</>}</p>
       <span className="releitura-icone" aria-hidden="true">{final.icone}</span>
       <h2 id="fim-nome">{final.nome}</h2>
-      <div className="fim-classe"><small>Em {duracao(tempo)}, você foi classificado como</small><strong>{classe.nome}</strong><small>{classe.nota}</small></div>
+      <div className="fim-classe"><small>Em {dias} {dias === 1 ? 'dia' : 'dias'} de expediente ({duracao(tempo)}), você foi classificado como</small><strong>{classe.nome}</strong><small>{classe.nota}</small></div>
       <Relatorio />
       <p className="nota">{falta ? <><b>Próximo final:</b> {falta.dica}</> : 'Você viu todos os finais. Pode ir para casa. Amanhã, volte.'}</p>
       <button className="btn btn-carimbo btn-grande" onClick={() => { clique(); actions.menu() }}>Voltar ao início</button>

@@ -1,6 +1,6 @@
 import type { Branch, Upgrade } from '../../game/types.ts'
 import { ORDEM, UPGRADES, centroRamo } from '../../content/upgrades.ts'
-import { especialidade, isUnlocked, ramosCompletos } from '../../game/engine.ts'
+import { descontoDoFoco, isUnlocked, ramosCompletos } from '../../game/engine.ts'
 
 export const POR_ID = new Map(UPGRADES.map(u => [u.id, u]))
 export const CELULA_X = 186, CELULA_Y = 186
@@ -8,7 +8,9 @@ export const CELULA_X = 186, CELULA_Y = 186
 export const SELO_Y = -29
 /** Meia largura/altura da ficha, em px do mundo (precisa bater com arvore.css). */
 export const meio = (u: Upgrade) => u.big ? { w: 86, h: 88 } : { w: 86, h: 80 }
-export const pos = (u: Upgrade) => ({ x: u.x * CELULA_X, y: u.y * CELULA_Y })
+/** Espaço, em células, entre a placa do ramo e a primeira melhoria: é onde fica o botão da especialidade. */
+export const DESCE = 0.34
+export const pos = (u: Upgrade) => ({ x: u.x * CELULA_X, y: (u.y + (u.requires.length ? DESCE : 0)) * CELULA_Y })
 
 /** Cores com contraste AA para texto branco. */
 export const RAMOS: Record<Branch, { nome: string; cor: string; icone: string; /** o que o ramo faz, na placa da coluna */ diz: string }> = {
@@ -19,14 +21,15 @@ export const RAMOS: Record<Branch, { nome: string; cor: string; icone: string; /
   papel: { nome: 'Papel', cor: '#4d5a66', icone: '📄', diz: 'Maço maior e premiado' },
   equipe: { nome: 'Equipe', cor: '#a5316f', icone: '🧑‍💻', diz: 'Contrate e promova' },
   jeitinho: { nome: 'Jeitinho', cor: '#6f3b95', icone: '🤝', diz: 'Sorte e crítico' },
-  cafe: { nome: 'Café', cor: '#7a4519', icone: '☕', diz: 'Combo e Sexta 16h59' },
+  cafe: { nome: 'Café', cor: '#7a4519', icone: '☕', diz: 'Combo e 16h59 mais longas' },
   sistema: { nome: 'Sistema', cor: '#1f5f73', icone: '🖥️', diz: 'Poderes mais fortes' },
+  expediente: { nome: 'Expediente', cor: '#5b4a9c', icone: '🕗', diz: 'O que o tempo paga' },
 }
 
 /** A faixa de cada ramo, em px do mundo: da placa até a última melhoria. */
 export const FAIXAS = ORDEM.map(b => {
   const ys = UPGRADES.filter(u => u.branch === b && u.requires.length).map(u => u.y)
-  return { b, x: centroRamo(b) * CELULA_X, l: CELULA_X * 2.08, y0: CELULA_Y * 0.72, y1: (Math.max(...ys) + 0.98) * CELULA_Y }
+  return { b, x: centroRamo(b) * CELULA_X, l: CELULA_X * 2.08, y0: CELULA_Y * 0.72, y1: (Math.max(...ys) + DESCE + 0.98) * CELULA_Y }
 })
 
 export type Levels = Record<string, number>
@@ -47,11 +50,8 @@ export function progressoRamo(b: Branch, levels: Levels) {
   const us = UPGRADES.filter(u => u.branch === b && !u.excl && u.id !== 'decreto')
   return { feitas: us.filter(u => (levels[u.id] ?? 0) >= u.max).length, total: us.length, completo: ramosCompletos(levels).includes(b) }
 }
-/** Desconto da linha mais avançada, em %. 0 enquanto não dá para notar. */
-export function descontoRamo(b: Branch, levels: Levels) {
-  const e = especialidade(levels), d = e?.ramo === b ? Math.floor((1 - e.paga) * 100) : 0
-  return d >= 5 ? Math.min(d, 99) : 0
-}
+/** Desconto da especialidade neste ramo, em %. */
+export const descontoRamo = (b: Branch, levels: Levels) => Math.floor(descontoDoFoco(b, levels) * 100 + 1e-6)
 /** Escolha única: as outras do mesmo grupo e, se já houver, a escolhida. */
 export const rivais = (u: Upgrade) => u.excl ? UPGRADES.filter(o => o !== u && o.excl === u.excl) : []
 export const escolhida = (u: Upgrade, levels: Levels) => rivais(u).find(o => (levels[o.id] ?? 0) > 0)

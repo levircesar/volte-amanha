@@ -2,17 +2,17 @@ import type { Branch, Effect, Stat, Upgrade } from '../game/types.ts'
 
 const add = (stat: Stat, value: number): Effect => ({ stat, op: 'add', value })
 const mul = (stat: Stat, value: number): Effect => ({ stat, op: 'mul', value })
-/** Ordem das colunas na árvore, da esquerda para a direita. A Fila fica no meio, embaixo do Crachá. */
-export const ORDEM: Branch[] = ['sistema', 'tinta', 'papel', 'braco', 'fila', 'dinheiro', 'equipe', 'jeitinho', 'cafe']
+/** Ordem das colunas na árvore, da esquerda para a direita. O Crachá fica em cima da Fila. */
+export const ORDEM: Branch[] = ['sistema', 'tinta', 'papel', 'braco', 'fila', 'dinheiro', 'equipe', 'jeitinho', 'cafe', 'expediente']
 /** Distância entre colunas, em células (cada ramo ocupa duas). */
 export const PASSO_RAMO = 2.25
-/** Centro da coluna de um ramo, em células. */
-export const centroRamo = (b: Branch) => (ORDEM.indexOf(b) - (ORDEM.length - 1) / 2) * PASSO_RAMO
+/** Centro da coluna de um ramo, em células. A Fila é o zero: ela fica embaixo do Crachá. */
+export const centroRamo = (b: Branch) => (ORDEM.indexOf(b) - ORDEM.indexOf('fila')) * PASSO_RAMO
 /** Nó: id, [lado, linha] (lado -1 esquerda, 0 meio, 1 direita; a linha cresce para baixo), pré-requisitos, ícone, nome, piada, [máx, custo, crescimento], efeitos, grande? */
 const node = (branch: Branch) => (id: string, [lado, y]: [number, number], requires: string[], icon: string, name: string, joke: string, [max, cost, growth]: [number, number, number], effects: Effect[], big = false, special?: string, excl?: string): Upgrade =>
   ({ id, name, joke, icon, branch, x: id === 'raiz' ? 0 : centroRamo(branch) + lado / 2, y, requires, max, cost, growth, effects, ...(big ? { big } : {}), ...(special ? { special } : {}), ...(excl ? { excl } : {}) })
 /** Ritmo do jogo num lugar só: quanto custa uma compra feita no minuto [m] de uma partida comum ([m, log10 do preço]). */
-const RITMO: [number, number][] = [[0, 0.70], [0.5, 2.10], [1, 2.12], [2, 2.76], [3, 3.71], [4, 4.02], [5, 4.23], [6, 4.41], [8, 4.92], [10, 5.30], [12, 5.75], [15, 6.18], [18, 6.57], [22, 7.27], [26, 7.79], [30, 8.22], [35, 8.90], [40, 9.74], [45, 10.22], [50, 10.47], [55, 10.72], [60, 10.92], [66, 11.12]]
+const RITMO: [number, number][] = [[0, 0.70], [0.5, 2.10], [1, 2.12], [2, 2.76], [3, 3.71], [4, 4.02], [5, 4.23], [6, 4.41], [8, 4.84], [10, 5.14], [12, 5.52], [15, 5.85], [18, 6.26], [22, 6.98], [26, 7.53], [30, 8.19], [35, 9.15], [40, 10.27], [45, 11.00], [50, 11.25], [55, 11.50], [60, 11.70], [66, 11.90]]
 const preco = (m: number) => {
   const i = Math.max(1, RITMO.findIndex(p => p[0] >= m)), [a, x] = RITMO[i - 1]!, [b, y] = RITMO[i]!
   return 10 ** (x + (y - x) * (m - a) / (b - a))
@@ -20,7 +20,7 @@ const preco = (m: number) => {
 const redondo = (v: number) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p }
 /** [níveis, custo, crescimento] de uma melhoria pensada para o minuto `de` (primeiro nível) até o minuto `ate` (último). */
 const aos = (max: number, de: number, ate = de): [number, number, number] => [max, redondo(preco(de)), max > 1 ? Math.round((preco(ate) / preco(de)) ** (1 / (max - 1)) * 100) / 100 : 1]
-const F = node('fila'), D = node('dinheiro'), B = node('braco'), P = node('papel'), T = node('tinta'), E = node('equipe'), J = node('jeitinho'), C = node('cafe'), S = node('sistema')
+const F = node('fila'), D = node('dinheiro'), B = node('braco'), P = node('papel'), T = node('tinta'), E = node('equipe'), J = node('jeitinho'), C = node('cafe'), S = node('sistema'), H = node('expediente')
 
 // Cada ramo é uma coluna que desce: quanto mais embaixo, mais forte. Os ramos são independentes e cada um
 // promete uma coisa só; ninguém precisa de um para usar o outro. `simulate.ts` confere (DONO). Só os cargos misturam.
@@ -41,7 +41,7 @@ export const UPGRADES: Upgrade[] = [
   F('mutirao', [1, 9], ['quebragalho'], '📣', 'Mutirão do Carimbo', 'Um dia de esforço, seis meses de faixa.', aos(1, 35.5), [add('people', 25)], true),
   F('excursao', [0, 10], ['familia'], '🚌', 'Excursão de Ônibus', 'Vieram 46. Só um trouxe documento.', aos(2, 40, 47), [add('people', 31)]),
   F('estadio', [0, 11], ['excursao'], '🏟️', 'Carimbo de Estádio', 'A ola vale como protocolo.', aos(2, 50, 53), [add('people', 62)]),
-  F('decreto', [0, 12], ['estadio'], '📜', 'Decreto: Fila Proibida', 'Artigo 1º: não há fila. Revogam-se as pessoas.', aos(1, 54.5), [add('people', 62)], true, 'Tira 10 mil de uma vez, a cada 10 s. Só abre depois da última visita do Seu Osvaldo'),
+  F('decreto', [0, 12], ['estadio'], '📜', 'Decreto: Fila Proibida', 'Artigo 1º: não há fila. Revogam-se as pessoas.', aos(1, 52), [add('people', 62)], true, 'Tira 10 mil de uma vez, a cada 10 s. Só abre depois da última visita do Seu Osvaldo'),
   // DINHEIRO: mais coxinhas por atendimento
   D('gorjeta', [0, 2], ['raiz'], '🪙', 'Caixinha de Natal', 'Está no balcão desde julho.', aos(3, 0, 4), [add('value', 1)]),
   D('taxa', [-1, 3], ['gorjeta'], '🧾', 'Taxa de Urgência', 'Não acelera nada, mas é urgente.', aos(3, 4.5, 16.5), [add('value', 1)]),
@@ -60,25 +60,25 @@ export const UPGRADES: Upgrade[] = [
   B('fogo', [1, 5], ['dedo'], '🔥', 'Carimbo em Chamas', 'O extintor está em licitação desde 2009.', aos(1, 16.5), [add('chargeSpeed', 0.1)], true, 'Combo 10 acende o carimbo: ganho ×1,5'),
   B('cotovelo', [0, 6], ['duasmaos', 'fogo'], '🦾', 'Cotovelo Concursado', 'Passou em primeiro. O resto do braço, na lista.', aos(2, 24, 33.5), [add('chargeSpeed', 0.1), add('cooldownSpeed', 0.1)]),
   B('sinalverde', [0, 7], ['cotovelo'], '🚦', 'Sinal Verde', 'Todo clique é verde. O semáforo pediu as contas.', aos(1, 38.5), [add('chargeSpeed', 0.15), add('cooldownSpeed', 0.15)], true, 'Todo clique sai verde'),
-  B('patrimonio', [0, 8], ['sinalverde'], '🏛️', 'Munheca Tombada', 'Patrimônio histórico: proibido reformar.', aos(2, 51.5, 55.5), [add('chargeSpeed', 0.1), add('cooldownSpeed', 0.1)]),
-  B('hidraulico', [0, 9], ['patrimonio'], '🏗️', 'Braço Hidráulico', 'Veio da obra parada. A obra segue parada.', aos(4, 56, 59.5), [add('chargeSpeed', 0.08), add('cooldownSpeed', 0.08)]),
+  B('patrimonio', [0, 8], ['sinalverde'], '🏛️', 'Munheca Tombada', 'Patrimônio histórico: proibido reformar.', aos(2, 43, 46), [add('chargeSpeed', 0.1), add('cooldownSpeed', 0.1)]),
+  B('hidraulico', [0, 9], ['patrimonio'], '🏗️', 'Braço Hidráulico', 'Veio da obra parada. A obra segue parada.', aos(4, 46.5, 51), [add('chargeSpeed', 0.08), add('cooldownSpeed', 0.08)]),
   // PAPEL: o maço dura mais, e cada maço que acaba paga prêmio
   P('resma', [0, 2], ['raiz'], '📚', 'Resma Cheia', 'Vieram 480 folhas. As 20 estão em apuração.', aos(3, 1.5, 10), [add('paperMax', 6)]),
   P('dedomolhado', [-1, 3], ['resma'], '👅', 'Dedo Molhado', 'Técnica milenar de folhear. A vigilância discorda.', aos(3, 4, 16.5), [add('paperSpeed', 0.6)]),
   P('maco', [1, 3], ['resma'], '🎁', 'Maço Premiado', 'Vem com brinde. O brinde é mais trabalho.', aos(1, 5.5), [add('paperMax', 4)], true, 'Cada maço que acaba paga um prêmio, maior se o maço for maior'),
   P('esteira', [0, 4], ['dedomolhado', 'maco'], '🛤️', 'Esteira de Papel', 'Emprestada do supermercado. Não perguntaram.', aos(1, 15), [add('paperMax', 4)], true, 'Recarga automática de papel: nem segurando o carimbo para'),
-  P('verso', [-1, 5], ['esteira'], '🔄', 'Frente e Verso', 'O verso é outro setor. Assinou também.', aos(2, 18, 27.5), [add('paperMax', 6)]),
+  P('verso', [-1, 5], ['esteira'], '🔄', 'Frente e Verso', 'O verso é outro setor. Assinou também.', aos(2, 18, 27.5), [add('paperMax', 6), add('packPrize', 0.25)]),
   P('brinde', [1, 5], ['esteira'], '🔖', 'Brinde do Fornecedor', 'Um chaveiro em forma de processo. Pesa igual.', aos(2, 21, 30.5), [add('packPrize', 0.5)]),
   P('continuo', [0, 6], ['verso', 'brinde'], '🖨️', 'Formulário Contínuo', 'O furinho do lado é a melhor parte do serviço.', aos(2, 30, 42), [add('paperMax', 8), add('packPrize', 0.25)]),
-  P('timbrado', [0, 7], ['continuo'], '⚜️', 'Papel Timbrado', 'O brasão custou mais que o prédio.', aos(1, 46), [add('packPrize', 1.5)], true, 'Prêmio do maço em papel chique'),
-  P('almoxarifado', [0, 8], ['timbrado'], '🗝️', 'Chave do Almoxarifado', 'A única cópia estava trancada lá dentro.', aos(4, 50, 58), [mul('packPrize', 1.25)]),
+  P('timbrado', [0, 7], ['continuo'], '⚜️', 'Papel Timbrado', 'O brasão custou mais que o prédio.', aos(1, 42.5), [add('packPrize', 1.5)], true, 'Prêmio do maço em papel chique'),
+  P('almoxarifado', [0, 8], ['timbrado'], '🗝️', 'Chave do Almoxarifado', 'A única cópia estava trancada lá dentro.', aos(4, 45, 52), [mul('packPrize', 1.25)]),
   // TINTA: o verde paga mais, e a tinta dura
   T('tinta', [0, 2], ['raiz'], '🖋️', 'Tinta de Verdade', 'A anterior era suco de uva. Homologado.', aos(3, 0, 4), [add('perfectBonus', 0.5)]),
   T('tinteiro', [-1, 3], ['tinta'], '🪣', 'Balde de Tinta', 'A almofada original virou decoração.', aos(3, 2, 14), [add('inkMax', 6), add('freshStamps', 3)]),
   T('almofada', [1, 3], ['tinta'], '🟥', 'Almofada Macia', 'A única coisa confortável do prédio.', aos(2, 4.5, 12), [add('perfectBonus', 0.5)]),
   T('azul', [0, 4], ['tinta'], '🔵', 'Azul Regulamentar', 'Azul-escuro é outro setor.', aos(3, 5.5, 19), [add('perfectBonus', 0.25)]),
   T('molha', [-1, 5], ['tinteiro'], '💦', 'Molhada Profissional', 'Curso de 40 horas. Certificado sai em 2031.', aos(3, 6.5, 19), [add('inkSpeed', 0.6), add('perfectBonus', 0.1)]),
-  T('mira', [1, 5], ['almofada'], '🎯', 'Mira Autenticada', 'Acerta a linha. Em três vias.', aos(3, 19, 32), [add('perfectWindow', 0.025)]),
+  T('mira', [1, 5], ['almofada'], '🎯', 'Mira Autenticada', 'Acerta a linha. Em três vias.', aos(3, 19, 32), [add('perfectWindow', 0.025), add('perfectBonus', 0.2)]),
   T('arcoiris', [0, 6], ['azul'], '🌈', 'Tinta Arco-Íris', 'O edital pedia uma cor. Não disse qual.', aos(1, 8.5), [add('perfectBonus', 0.5)], true, 'A tinta e as camisas da fila ficam coloridas'),
   T('tintaauto', [-1, 7], ['molha'], '🚰', 'Tinta Encanada', 'O encanador é o mesmo da água. Boa sorte.', aos(1, 13), [add('freshStamps', 3)], true, 'Recarga automática de tinta: nem segurando o carimbo para'),
   T('relevo', [1, 7], ['mira'], '🔏', 'Carimbo em Relevo', 'Dá pra ler no escuro, que é como trabalhamos.', aos(2, 27.5, 35), [add('perfectBonus', 0.4)]),
@@ -114,7 +114,7 @@ export const UPGRADES: Upgrade[] = [
   J('jeitinho7', [0, 6], ['preferencial'], '🎩', 'Jeitinho Nível 7', 'Os níveis 2 a 6 sumiram do arquivo.', aos(1, 50.5), [add('luck', 0.4), add('critMult', 3)], true),
   J('rei', [1, 7], ['caixa'], '🃏', 'Cargo: Rei do Jeitinho', 'Conhece alguém que conhece alguém. É ele mesmo.', aos(1, 37), [mul('queuePower', 2), mul('value', 2)], true, 'Todos os poderes levam o dobro de gente', 'carreira'),
   J('ministerio', [0, 8], ['jeitinho7'], '🏰', 'Ministério do Jeitinho', 'Sem endereço. Mas todo mundo sabe chegar.', aos(3, 54.5, 56.5), [add('luck', 0.3), add('critMult', 2)]),
-  // CAFÉ: combo, ritmo e Sexta 16h59
+  // CAFÉ: combo, ritmo e as 16h59
   C('cafezinho', [0, 2], ['raiz'], '☕', 'Cafezinho da Garrafa Térmica', 'Feito na segunda, servido até sexta.', aos(3, 1, 6.5), [add('comboStep', 0.02)], false, 'A fila também ganha cafezinho'),
   C('requentado', [-1, 3], ['cafezinho'], '♨️', 'Café Requentado', 'Já foi esquentado mais vezes que a cadeira.', aos(2, 4.5, 11), [add('comboCap', 3)]),
   C('bolo', [1, 3], ['cafezinho'], '🎂', 'Bolo de Alguém', 'Ninguém sabe quem faz anos. Parabéns!', aos(2, 8, 17), [add('comboCap', 5)], false, 'A fila entra na festa, de chapéu'),
@@ -137,4 +137,15 @@ export const UPGRADES: Upgrade[] = [
   S('memoria', [0, 6], ['backup'], '🖥️', 'Computador com Memória', 'Lembra de tudo, principalmente das suas falhas.', aos(1, 40), [mul('queuePower', 1.15)], true),
   S('ia', [-1, 7], ['memoria'], '🤖', 'IA que Nega Tudo', 'Treinada com 40 anos de “não”.', aos(3, 43, 51), [mul('queuePower', 1.08)]),
   S('buraco', [1, 7], ['ovni'], '🕳️', 'Buraco Negro Administrativo', 'Nem a luz sai de lá. Processo então…', aos(3, 35, 48), [add('luck', 0.1)], true, 'A cada 90 carimbadas, engole um pedaço enorme da fila'),
+  // EXPEDIENTE: o que o tempo paga. Dia fechado, manhã, almoço e tempo de casa
+  H('ponto', [0, 2], ['raiz'], '⏱️', 'Bater o Ponto', 'O ponto bateu de volta.', aos(3, 1, 6), [add('dayPay', 0.5)], true),
+  H('madrugou', [-1, 3], ['ponto'], '🌅', 'Chegou Cedo, Azar o Seu', 'A porta só abre às 8h. O porteiro, às 9h.', aos(2, 5, 12), [add('morning', 0.1)]),
+  H('almoco', [1, 3], ['ponto'], '🍱', 'Almoço na Mesa', 'O arroz foi deferido sem querer.', aos(2, 7, 16), [add('lunch', 0.5)]),
+  H('banco', [0, 4], ['madrugou', 'almoco'], '⏳', 'Banco de Horas', 'Só aceita depósito. O saque é presencial.', aos(2, 12, 22), [add('dayPay', 1)]),
+  H('quinquenio', [-1, 5], ['banco'], '📆', 'Quinquênio Antecipado', 'Cinco anos em uma semana. Pareceu mesmo.', aos(2, 20, 30), [add('seniority', 0.01)], true),
+  H('marmita', [1, 5], ['banco'], '🍲', 'Marmita Compartilhada', 'Tinha nome na tampa. Tinha.', aos(1, 18), [add('lunch', 1)]),
+  H('bomdia', [0, 6], ['quinquenio', 'marmita'], '🥱', 'Bom Dia para Quem?', 'Protocolado. Aguarda parecer.', aos(2, 26, 35), [add('morning', 0.15)]),
+  H('licenca', [-1, 7], ['bomdia'], '🧳', 'Licença-Prêmio Vencida', 'Venceu enquanto você pedia.', aos(2, 40, 48), [add('seniority', 0.01)]),
+  H('folhaponto', [1, 7], ['bomdia'], '📋', 'Folha de Ponto Assinada', 'Assinou até o domingo. Ninguém estranhou.', aos(1, 36), [mul('dayPay', 2)]),
+  H('aposentadoria', [0, 8], ['licenca', 'folhaponto'], '👴', 'Aposentadoria Negada', 'Faltam 11 anos. Sempre faltam 11 anos.', aos(3, 49, 57), [mul('dayPay', 1.3)], true),
 ]

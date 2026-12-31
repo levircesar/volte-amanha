@@ -1,5 +1,7 @@
 import { Leva } from './Leva.tsx'
-import { Canvas } from '@react-three/fiber'
+import { useRef } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
+import { Color, Fog, type DirectionalLight, type HemisphereLight } from 'three'
 import { Environment, Lightformer } from '@react-three/drei'
 import { Bloom, EffectComposer, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
@@ -8,6 +10,7 @@ import { usePausa } from '../ui/pausa.ts'
 import { CameraRig } from './CameraRig.tsx'
 import { Desk } from './Desk.tsx'
 import { FxClock } from './fx.tsx'
+import { atualizarLuz, luz } from './hora.ts'
 import { BOARD, TILT, U } from './kit.tsx'
 import { Monitor } from './Monitor.tsx'
 import { Paper } from './Paper.tsx'
@@ -22,10 +25,19 @@ import Fila from './fila/index.tsx'
 import Eventos from './eventos/index.tsx'
 
 function Lights() {
+  const sol = useRef<DirectionalLight>(null), ceu = useRef<HemisphereLight>(null)
+  useFrame(({ scene }, dt) => {
+    atualizarLuz(Math.min(dt, 0.1)); if (!sol.current || !ceu.current) return
+    sol.current.color.copy(luz.sol); sol.current.intensity = luz.forca; ceu.current.intensity = luz.ambiente
+    sol.current.position.z = 2 - (luz.hora - 15) * 0.16 // o sol anda pouco: a sombra muda, a mesa não
+    if (scene.background instanceof Color) scene.background.copy(luz.nevoa)
+    if (scene.fog instanceof Fog) scene.fog.color.copy(luz.nevoa)
+    scene.environmentIntensity = 0.45 * (1 - luz.noite * 0.75)
+  }, -90)
   return <>
-    <hemisphereLight args={['#fff0d2', '#8a6a4c', 0.95]} />
+    <hemisphereLight ref={ceu} args={['#fff0d2', '#8a6a4c', 0.95]} />
     {/* única luz com sombra da cena */}
-    <directionalLight position={[3.6, 5.2, 2]} intensity={2.5} color="#ffd596" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.012} shadow-radius={5}>
+    <directionalLight ref={sol} position={[3.6, 5.2, 2]} intensity={2.5} color="#ffd596" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.012} shadow-radius={5}>
       <orthographicCamera attach="shadow-camera" args={[-4.5, 4.5, 4.5, -4.5, 0.1, 16]} />
     </directionalLight>
     <directionalLight position={[-3, 2, -5]} intensity={0.55} color="#ffb77a" />

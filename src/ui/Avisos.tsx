@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
-import { CHEFES, actions, fmt, useGame } from '../game/engine.ts'
+import { CHEFES, ehSexta, actions, fmt, useGame } from '../game/engine.ts'
 import { on } from '../game/bus.ts'
+import { manhaDoDia } from '../content/expediente.ts'
 import type { EventKind } from '../game/types.ts'
 
 const TITULO: Record<EventKind, string> = {
-  sexta: 'SEXTA, 16h59!',
+  sexta: 'Deu 16h59!',
   sistema: 'O sistema caiu! Bata no monitor!',
   caramelo: 'Caramelo entrou na repartição! Faça carinho!',
   furafila: 'Olha o fura-fila! Clique nele!',
   ventania: 'Ligaram o ventilador! Pegue os papéis!',
   telefone: 'Telefone! Atenda quando tocar!',
 }
-const FIM_EVENTO: Record<EventKind, [ganhou: string, perdeu: string]> = {
-  sexta: ['Deu 17h. A sexta acabou, a fila não.', 'Deu 17h. A sexta acabou, a fila não.'],
+const FIM_EVENTO: Record<Exclude<EventKind, 'sexta'>, [ganhou: string, perdeu: string]> = {
   sistema: ['O sistema voltou! Técnica homologada.', 'O sistema voltou sozinho. Ninguém sabe como.'],
   caramelo: ['Caramelo aprovou o atendimento!', 'Caramelo foi fiscalizar outra repartição.'],
   furafila: ['O fura-fila foi para o fim da fila. Do outro prédio.', 'Ele furou. Disse que era só entregar um papel.'],
@@ -27,14 +27,14 @@ const FALAS: Partial<Record<EventKind, string[]>> = {
 }
 const BOTAO: Partial<Record<EventKind, string>> = { sistema: 'Bater no monitor', caramelo: 'Fazer carinho', furafila: 'Barrar o fura-fila', ventania: 'Pegar um papel', telefone: 'Atender' }
 function Evento() {
-  const tipo = useGame(s => s.event?.kind)
+  const tipo = useGame(s => s.event?.kind), sexta = useGame(s => ehSexta(s.dia))
   const seg = useGame(s => Math.ceil(s.event?.left ?? 0))
   const parte = useGame(s => s.event ? Math.round(s.event.left / s.event.total * 40) / 40 : 0)
   const hits = useGame(s => s.event?.hits ?? 0)
   const need = useGame(s => s.event?.need ?? 0)
   if (!tipo) return null
   return <section className={`papel aviso ev-${tipo}`}>
-    <div className="aviso-linha"><strong role="status">{TITULO[tipo]}</strong><span className="tempo">{seg} s</span></div>
+    <div className="aviso-linha"><strong role="status">{tipo === 'sexta' && sexta ? 'SEXTOU! 16h59!' : TITULO[tipo]}</strong><span className="tempo">{seg} s</span></div>
     {tipo === 'sexta' && <p>Pressa em dobro, ganho triplicado, tinta sem fim.</p>}
     {FALAS[tipo] && <p>{FALAS[tipo]![Math.min(hits, FALAS[tipo]!.length - 1)]}</p>}
     {need > 1 && <p className="pancadas">{Array.from({ length: need }, (_, i) => <i key={i} className={i < hits ? 'foi' : ''} />)}<b>{hits}/{need}</b></p>}
@@ -78,7 +78,8 @@ function Recados() {
       relogios.add(t)
     }
     const fora = [
-      on('eventEnd', e => poe(FIM_EVENTO[e.kind][e.won ? 0 : 1], e.gain, e.won ? 'bom' : 'neutro')),
+      on('eventEnd', e => { if (e.kind !== 'sexta') poe(FIM_EVENTO[e.kind][e.won ? 0 : 1], e.gain, e.won ? 'bom' : 'neutro') }), // depois das 16h59 vem o fechamento
+      on('diaNovo', d => poe(`Dia ${d}. ${manhaDoDia(d)}`, 0, 'neutro', 4200)),
       on('chegou', c => poe(`${c.upgrade.icon} ${c.upgrade.name}${c.mais ? ` e mais ${c.mais}` : c.upgrade.special ? `: ${c.upgrade.special.toLowerCase()}!` : ''}`, 0, 'bom', c.upgrade.special ? 4200 : 2400)),
       on('milestone', m => poe(m.text, 0, 'marco', 3400)),
       on('bossEnd', b => b.won

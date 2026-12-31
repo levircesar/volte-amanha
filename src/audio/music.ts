@@ -47,7 +47,7 @@ export function pump() {
   const s = useGame.getState(), t = r.ctx.currentTime
   if (s.muted !== muted) { glide(r.master.gain, s.muted ? 0 : 1, 0.03); muted = s.muted }
   if (!layers) setup(r)
-  const want: Modo = !s.started ? 'hub' : s.ended || s.abertura ? null : 'jogo'
+  const want: Modo = !s.started ? 'hub' : s.ended || s.abertura || s.fechando ? null : 'jogo'
   if (want !== modo) {
     modo = want; glide(r.music.gain, want === 'jogo' ? 0.75 : want ? 0.6 : 0, want ? 0.25 : 0.04)
     if (want) { step = bar = 0; next = t + 0.08; bpm = want === 'hub' ? HUB_BPM : 100 }

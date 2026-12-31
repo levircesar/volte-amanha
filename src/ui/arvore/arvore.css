@@ -23,7 +23,7 @@
 .arv-raiz .arv-legenda button { flex: none; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 6px; color: #fff; font-weight: 700; background: var(--ramo); border: 2px solid var(--a-creme); border-radius: 4px; touch-action: pan-x; }
 .arv-raiz .arv-legenda button:disabled { background: #594a3c; border-style: dashed; cursor: default; }
 .arv-raiz .arv-legenda button:focus-visible { outline-color: var(--a-amar); outline-offset: -4px; box-shadow: none; }
-.arv-saldo { flex: none; margin-left: auto; min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 20px; background: var(--a-amar); border: 3px solid var(--a-tinta); border-radius: 6px; box-shadow: 3px 3px 0 var(--a-tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arv-saldo { flex: none; align-self: flex-start; margin-right: 6px; }
 .arv-raiz .arv-fechar { flex: none; width: 48px; height: 48px; padding: 0; font-size: 22px; font-weight: 900; color: #fff; background: #c12a22; border: 3px solid var(--a-tinta); border-radius: 6px; box-shadow: 3px 3px 0 var(--a-tinta); }
 .arv-raiz .arv-fechar:active, .arv-raiz .arv-comprar:active { translate: 2px 2px; box-shadow: 1px 1px 0 var(--a-tinta); }
 
@@ -136,7 +136,7 @@
 @media (max-width: 899px) and (orientation: portrait) {
   .arv-topo { flex-wrap: wrap; row-gap: 4px; padding-bottom: 5px; }
   .arv-topo h2 { font-size: 17px; padding: 4px 8px; }
-  .arv-saldo { padding: 0 10px; font-size: 18px; }
+  .arv-topo h2 { margin-right: auto; }
   .arv-legenda { order: 4; flex: 1 0 100%; }
 }
 @media (max-width: 899px) and (orientation: landscape) {
@@ -157,11 +157,12 @@
 @media (min-width: 900px) { .arv-raiz .arv-legenda button { flex: 0 1 auto; min-width: 0; padding: 0 9px 6px; gap: 5px; white-space: nowrap; } }
 @media (max-width: 1560px) and (min-width: 900px) { .arv-raiz .arv-legenda button { padding: 0 6px 6px; gap: 3px; font-size: 12.5px; } .arv-raiz .arv-legenda .arv-completo b { display: none; } }
 @media (max-width: 1380px) and (min-width: 900px) { .arv-legenda { gap: 4px; } .arv-raiz .arv-legenda button { padding: 0 4px 6px; font-size: 12px; } .arv-raiz .arv-legenda button b { font-size: 11px; } }
+@media (max-width: 1480px) and (min-width: 900px) { .arv-raiz .arv-legenda button b { display: none; } } /* dez ramos: a barra embaixo já diz quanto falta */
 @media (max-width: 1240px) and (min-width: 900px) { .arv-ramo-nome { display: none; } }
 @media (max-width: 899px) and (orientation: portrait) {
   .arv-legenda { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 2px 0; }
   .arv-raiz .arv-legenda button b { display: none; }
-  .arv-raiz .arv-legenda button { justify-content: center; padding: 0 3px 6px; gap: 2px; font-size: 11.5px; white-space: nowrap; }
+  .arv-raiz .arv-legenda button { justify-content: center; padding: 0 3px 6px; gap: 1px; font-size: 10.5px; letter-spacing: -.02em; white-space: nowrap; }
 }
 @media (max-width: 899px) and (orientation: landscape) {
   .arv-ramo-nome { display: none; }
@@ -194,3 +195,33 @@
 .arv-detalhe { will-change: transform; background: #f8edd2; box-shadow: 0 0 0 4px #fffaf0, 8px 10px 0 4px rgb(43 33 24 / .4); }
 /* o selo da ficha aberta ganha um contorno. Nada de mexer nas outras peças: são mais de cem, e a tela travava */
 .arv-escolhido .arv-etiqueta { border-color: var(--a-tinta); box-shadow: 0 0 0 5px var(--ramo); }
+
+/* o saldo fica no mesmo lugar e no mesmo desenho da tela do jogo */
+.arv-raiz .arv-topo { padding-top: calc(14px + env(safe-area-inset-top)); padding-left: calc(16px + env(safe-area-inset-left)); }
+@media (max-width: 820px) and (min-height: 501px) { .arv-raiz .arv-topo { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(12px + env(safe-area-inset-left)); } }
+@media (max-height: 500px) { .arv-raiz .arv-topo { padding-top: calc(8px + env(safe-area-inset-top)); } }
+@media (max-width: 1480px) and (min-width: 900px) { .arv-topo h2 { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); } }
+
+/* especialidade: o ramo escolhido se vê de longe; nos outros, o que dá para comprar chama menos */
+.arv-foco { position: absolute; z-index: 1; margin: 0; height: 58px; display: grid; place-content: center; text-align: center; font-size: 29px; font-weight: 700; white-space: nowrap; border-radius: 10px; }
+.arv-raiz button.arv-foco { padding: 0; font-size: 27px; font-weight: 700; color: var(--ramo); background: #fffdf4; border: 3px dashed var(--ramo); }
+.arv-raiz button.arv-foco:hover { background: var(--a-amar); color: var(--a-tinta); }
+.arv-foco-meu { background: var(--a-amar); border: 4px solid var(--a-tinta); }
+.arv-com-foco .arv-pode:not(.arv-dele) .arv-selo::before { display: none; }
+.arv-raiz .arv-legenda .arv-meu { border-color: var(--a-amar); box-shadow: 0 0 0 2px var(--a-amar); }
+.arv-custo s { font-weight: 400; opacity: .65; }
+.arv-convite { display: block !important; left: 50%; right: auto; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; width: min(520px, calc(100% - 28px)); max-width: none; padding: 9px 18px 11px; text-align: center; font-size: 16px; background: var(--a-amar); border-width: 3px; box-shadow: 4px 4px 0 var(--a-tinta); }
+.arv-convite b { display: block; font: 400 23px/1.2 var(--a-cab); }
+/* tela baixa: o convite vira uma tira fina, para não tapar os ramos */
+@media (max-height: 480px) {
+  .arv-convite { width: max-content; max-width: calc(100% - 28px); padding: 5px 14px 6px; font-size: 13px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .arv-convite b { font-size: 16px; }
+}
+
+/* 💡 a melhor compra: etiqueta na ficha e atalho embaixo, para quem não quer procurar */
+.arv-lampada { position: absolute; z-index: 2; left: 50%; top: -20px; translate: -50% 0; padding: 0 9px; font-size: 16px; line-height: 26px; font-weight: 700; white-space: nowrap; color: #fff; background: #1f5fa8; border: 2px solid var(--a-tinta); border-radius: 99px; }
+.arv-com-foco .arv-dica.arv-pode .arv-selo::before { display: block; border-color: #1f5fa8; }
+.arv-raiz .arv-atalho { position: absolute; z-index: 2; left: calc(14px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); max-width: calc(100% - 28px); min-height: 40px; padding: 6px 14px; font-size: 15px; color: #fff; background: #1f5fa8; border: 2px solid var(--a-tinta); border-radius: 6px; box-shadow: 3px 3px 0 var(--a-tinta); }
+.arv-raiz .arv-atalho:hover { background: #17497f; }
+.arv-convite ~ .arv-atalho { display: none; }
+@media (max-width: 899px) { .arv-regra:not(.arv-convite):has(~ .arv-atalho) { display: none; } }

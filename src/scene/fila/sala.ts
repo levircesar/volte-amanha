@@ -1,9 +1,10 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Vector2 } from 'three'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, Color, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Vector2 } from 'three'
 import type { CanvasTexture } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CHAO, Montador, caixa, capsula, cilindro, esfera, liberarTudo, sorteio, toro } from './geo.ts'
 import type { Peca, V3 } from './geo.ts'
-import { N_CARTAZES, pintarPainel, tela, texCartazes, texCeu, texFeixe, texHalo, texParede, texPiso, texRelogio, uvCartaz } from './texturas.ts'
+import { luz as claridade } from '../hora.ts'
+import { N_CARTAZES, pintarFolhinha, pintarPainel, tela, texCartazes, texCeu, texFeixe, texHalo, texParede, texPiso, texRelogio, uvCartaz } from './texturas.ts'
 
 const PI = Math.PI
 const FUNDO = -14, FRENTE = 2.6, TETO = 2.8, ALT = TETO - CHAO, PORTA = 1.4, PORTA_ALTO = 1.5, COMP = FRENTE - FUNDO, MEIO = (FRENTE + FUNDO) / 2
@@ -94,7 +95,7 @@ function mobilia() {
   return m.fim()
 }
 
-export interface Sala extends Peca { atualizar(dt: number, t: number, calmo: boolean, /** o que o letreiro do guichê diz agora */ letreiro: string, sexta: boolean): void; piscar(): void }
+export interface Sala extends Peca { atualizar(dt: number, t: number, calmo: boolean, /** o que o letreiro do guichê diz agora */ letreiro: string, /** são 16h59 */ ultimo: boolean, dia: number): void; piscar(): void }
 export function criarSala(): Sala {
   const g = new Group(), halo = texHalo(); g.name = 'sala'
   const por = (geo: BufferGeometry, mat: MeshBasicMaterial | MeshStandardMaterial, p: V3 = [0, 0, 0], sombra = false) => { const o = new Mesh(geo, mat); o.position.set(...p); o.receiveShadow = sombra; g.add(o); return o }
@@ -126,6 +127,11 @@ export function criarSala(): Sala {
   const texLed: CanvasTexture = tela(512, 192, c => { ctx = c; pintarPainel(c, 'PRÓXIMO!') }), matLed = new MeshBasicMaterial({ map: texLed, toneMapped: false })
   por(new PlaneGeometry(1.08, 0.405), matLed, [LED[0], LED[1], LED[2] + 0.075])
 
+  // folhinha pendurada no painel: repintada uma vez por dia
+  let ctxDia: CanvasRenderingContext2D | null = null, diaPintado = 1
+  const texDia = tela(128, 128, c => { ctxDia = c; pintarFolhinha(c, 1) })
+  por(new PlaneGeometry(0.36, 0.36), new MeshStandardMaterial({ map: texDia, roughness: 0.8 }), [LED[0] + 0.32, LED[1] - 0.45, LED[2] + 0.03])
+
   // relógio
   const rel = new Group(); rel.position.set(...RELOGIO); rel.rotation.y = 0.3; g.add(rel)
   const face = new Mesh(new CircleGeometry(0.29, 32), new MeshStandardMaterial({ map: texRelogio(), roughness: 0.5 })); face.position.z = 0.065; rel.add(face)
@@ -140,12 +146,14 @@ export function criarSala(): Sala {
   const tubos = (zs: readonly number[]) => zs.flatMap(z => [-1.7, 1.7].map(x => capsula(0.045, 1.5, 8).rotateZ(PI / 2).translate(x, TETO - 0.14, z)))
   const vidros = JANELAS.map(z => new PlaneGeometry(2, JY1 - JY0).rotateY(-PI / 2).translate(3.985, (JY0 + JY1) / 2, z))
   const ruim = new MeshBasicMaterial({ color: '#fff4d2' })
-  por(mergeGeometries([...tubos([-5, -9.2]), ...vidros]), new MeshBasicMaterial({ color: '#ffe8b4' })); por(mergeGeometries(tubos([-2, -12.4])), ruim)
-  por(new PlaneGeometry(24, 12), new MeshBasicMaterial({ map: texCeu(), fog: false }), [0, 3.5, FUNDO - 14])
+  const bom = new MeshBasicMaterial({ color: '#ffe8b4' }), vidraca = new MeshBasicMaterial({ color: '#ffe8b4' }), LAMPADA = new Color('#ffe8b4')
+  por(mergeGeometries(tubos([-5, -9.2])), bom); por(mergeGeometries(vidros), vidraca); por(mergeGeometries(tubos([-2, -12.4])), ruim)
+  const matCeu = new MeshBasicMaterial({ map: texCeu(), fog: false }); por(new PlaneGeometry(24, 12), matCeu, [0, 3.5, FUNDO - 14])
 
   // brilhos: poucos e pequenos, para não pesar em sobreposição
   const luz = (map: CanvasTexture, color: string, opacity: number) => new MeshBasicMaterial({ map, color, opacity, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide })
-  por(mergeGeometries([new PlaneGeometry(3.6, 3.2).translate(0, 0.2, FUNDO + 0.3), ...JANELAS.map(z => new PlaneGeometry(2.6, 2.2).rotateX(-PI / 2).translate(1.7, CHAO + 0.015, z + 0.5))]), luz(halo, '#ffc870', 0.36))
+  const matHalo = luz(halo, '#ffc870', 0.36)
+  por(mergeGeometries([new PlaneGeometry(3.6, 3.2).translate(0, 0.2, FUNDO + 0.3), ...JANELAS.map(z => new PlaneGeometry(2.6, 2.2).rotateX(-PI / 2).translate(1.7, CHAO + 0.015, z + 0.5))]), matHalo)
   const pos: number[] = [], uvs: number[] = []
   for (const z of JANELAS) {
     const A: V3 = [3.9, JY1, z - 1], B: V3 = [3.9, JY1, z + 1], C: V3 = [0.6, CHAO, z + 1.8], D: V3 = [0.6, CHAO, z - 0.4]
@@ -163,22 +171,25 @@ export function criarSala(): Sala {
   // paradas não precisam recalcular a matriz
   g.traverse(o => { if (o !== ventilador && o !== hora && o !== minuto && o !== segundo) { o.updateMatrix(); o.matrixAutoUpdate = false } })
 
-  let ultimo = '', flash = 0, min = 58
+  let escrito = '', flash = 0, mostra = claridade.hora
   return {
     objeto: g,
     piscar() { flash = 1 },
-    atualizar(dt, t, calmo, letreiro, sexta) {
-      if (letreiro !== ultimo && ctx) { ultimo = letreiro; pintarPainel(ctx, letreiro); texLed.needsUpdate = true }
+    atualizar(dt, t, calmo, letreiro, ultimo, dia) {
+      if (letreiro !== escrito && ctx) { escrito = letreiro; pintarPainel(ctx, letreiro); texLed.needsUpdate = true }
+      if (dia !== diaPintado && ctxDia) { diaPintado = dia; pintarFolhinha(ctxDia, dia); texDia.needsUpdate = true }
       flash = Math.max(0, flash - dt * 4); matLed.color.setScalar(1 + (calmo ? 0.15 : 0.7) * flash)
-      ventilador.rotation.y += dt * (calmo ? 0.5 : sexta ? 9 : 2.6)
-      // o ponteiro dos segundos tenta, tenta, e volta; só a Sexta chega às 16h59
+      ventilador.rotation.y += dt * (calmo ? 0.5 : ultimo ? 9 : 2.6 * (1 - claridade.noite * 0.8))
+      // às 16h59 o ponteiro dos segundos tenta, tenta, e volta; na virada, os outros dois correm de volta para as 8h
       const c = t % 1, tique = calmo ? 0 : c < 0.12 ? c / 0.12 : Math.max(0, 1 - (c - 0.12) * 5) * Math.cos((c - 0.12) * 40)
-      segundo.rotation.z = -(59 / 60) * PI * 2 - tique * 0.1
-      min += ((sexta ? 59 : 58) - min) * Math.min(1, dt * 5)
-      minuto.rotation.z = -(min + tique * 0.05) / 60 * PI * 2; hora.rotation.z = -(4 + min / 60) / 12 * PI * 2
+      segundo.rotation.z = ultimo ? -(59 / 60) * PI * 2 - tique * 0.1 : calmo ? 0 : -(Math.floor(t) + Math.min(1, c * 8)) / 60 * PI * 2
+      mostra += (claridade.hora - mostra) * (calmo ? 1 : Math.min(1, dt * 5))
+      minuto.rotation.z = -mostra * PI * 2; hora.rotation.z = -mostra / 12 * PI * 2
       const falha = calmo ? 0.9 : Math.sin(t * 1.7) + Math.sin(t * 4.3) > 1.55 ? 0.7 + 0.2 * Math.sin(t * 14) : 1
-      ruim.color.setRGB(falha, falha * 0.9, falha * 0.68)
-      matFeixe.opacity = 0.34 + 0.04 * Math.sin(t * 0.5)
+      const acesa = claridade.lampada
+      ruim.color.setRGB(falha * acesa, falha * 0.9 * acesa, falha * 0.68 * acesa); bom.color.copy(LAMPADA).multiplyScalar(acesa); vidraca.color.copy(claridade.janela); matCeu.color.copy(claridade.ceu)
+      matHalo.color.copy(claridade.janela); matHalo.opacity = Math.min(0.36, claridade.forca * 0.144); matFeixe.color.copy(claridade.sol)
+      matFeixe.opacity = claridade.feixe * (1 + 0.12 * Math.sin(t * 0.5))
       const v = calmo ? 0.25 : 1
       for (let i = 0; i < N; i++) {
         pp[i * 3] = pp[i * 3]! + Math.sin(t * 0.4 + fase[i]!) * 0.05 * dt * v

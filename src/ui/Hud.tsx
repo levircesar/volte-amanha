@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { actions, bloqueado, filaTravada, TRAVADA_PAGA, comboMult, fmt, isUnlocked, AUTO, DECRETO_RECARGA, falta, live, TOTAL_QUEUE, upgradeCost, useGame, type State, porClique as genteClique } from '../game/engine.ts'
+import { actions, ganhoDaHora, bloqueado, filaTravada, TRAVADA_PAGA, comboMult, fmt, isUnlocked, AUTO, DECRETO_RECARGA, falta, live, TOTAL_QUEUE, upgradeCost, useGame, type State, porClique as genteClique } from '../game/engine.ts'
 import { on } from '../game/bus.ts'
+import { melhorCompra } from '../game/dica.ts'
 import type { Doc } from '../game/types.ts'
 import { UPGRADES } from '../content/upgrades.ts'
 import { MILESTONES, TICKER } from '../content/texts.ts'
@@ -29,6 +30,16 @@ function Vales() {
     <small>vales-coxinha</small>
     {equipe > 0 && <small className="equipe" title="A equipe trabalha enquanto você carimba">Equipe: +{equipe < 100 ? num(equipe, 1) : fmt(equipe)}/s carimbando</small>}
   </div>
+}
+
+/** Dia e hora do expediente. De dez em dez minutos; no fim da tarde, minuto a minuto. */
+function Hora() {
+  const dia = useGame(s => s.dia), min = useGame(s => { const m = Math.floor(s.hora * 60 + 0.01); return m >= 16 * 60 + 50 ? m : m - m % 10 })
+  const extra = useGame(s => Math.round((ganhoDaHora(s) - 1) * 100))
+  const h = `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
+  return <span className={'hora' + (min >= 16 * 60 + 50 ? ' no-fim' : '')} title={`Dia ${dia}, ${h}. O expediente fecha às 17h.${extra ? ` Nesta hora, +${extra}% de ganho.` : ''}`}>
+    <span className="longo">Dia {dia} · {h}</span><span className="curto" aria-hidden="true">D{dia} {h}</span>{extra > 0 && <em>+{extra}%</em>}
+  </span>
 }
 
 /** A batida e os poderes dela chegam juntos; acima disto já é outro clique. */
@@ -64,7 +75,7 @@ function Fila() {
   const acabou = served >= TOTAL_QUEUE, prox = MILESTONES.find(m => m.at > served)?.at ?? TOTAL_QUEUE
   const base = MILESTONES.filter(m => m.at <= served).at(-1)?.at ?? 0, parte = acabou ? 1 : (served - base) / (prox - base)
   return <div className={'papel fila' + (travada ? ' travada' : '')} ref={cartao}>
-    <small>Fila</small><strong ref={conta} />
+    <Hora /><small>Fila</small><strong ref={conta} />
     <b className="leva" ref={leva} aria-hidden="true" />
     <div className="barra" role="progressbar" aria-label="Até o próximo prêmio" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(parte * 100)}><i key={prox} style={{ transform: `scaleX(${parte})` }} /></div>
     <small className="meta">{acabou ? <span>Fila zerada!</span>
@@ -77,10 +88,13 @@ function Botoes() {
   const n = useGame(compraveis)
   const semMelhoria = useGame(s => Object.keys(s.levels).length === 0)
   const guia = semMelhoria && n > 0
+  // a melhor compra já cabe no saldo? Uma olhada por segundo basta
+  const [dica, setDica] = useState(false)
+  useEffect(() => { const ver = () => { const s = useGame.getState(), u = s.foco ? melhorCompra(s) : null; setDica(!!u && s.coins >= upgradeCost(u)) }; ver(); const t = setInterval(ver, 1000); return () => clearInterval(t) }, [])
   return <div className="botoes">
     <button className="btn btn-icone" aria-label="Menu: pausar, som, ajuda e sair" title="Menu (Esc)" onClick={pausar}><i className="tres-riscos" aria-hidden="true" /></button>
-    <button className={'btn btn-arvore' + (guia ? ' chama' : '')} aria-label={`Abrir melhorias, ${n} ${n === 1 ? 'disponível' : 'disponíveis'}`} title="Melhorias (T)" onClick={() => actions.setTree(true)}>
-      <span aria-hidden="true">🗂️</span><span className="rotulo">Melhorias</span>
+    <button className={'btn btn-arvore' + (guia ? ' chama' : '')} aria-label={`Abrir melhorias, ${n} ${n === 1 ? 'disponível' : 'disponíveis'}${dica ? ', a melhor compra já cabe no saldo' : ''}`} title="Melhorias (T)" onClick={() => actions.setTree(true)}>
+      <span aria-hidden="true">{dica ? '💡' : '🗂️'}</span><span className="rotulo">Melhorias</span>
       {n > 0 && <b className="selo" key={n}>{n}</b>}
     </button>
     {guia && <p className="papel seta-guia" role="status">Já dá para melhorar! Toque aqui.</p>}
@@ -106,7 +120,7 @@ function Combo() {
 const FALA_MS = 3200, SILENCIO_MS = 9000, SILENCIO_RARO_MS = 5000
 function Balao() {
   const [doc, setDoc] = useState<Doc | null>(null)
-  const ocupado = useGame(s => s.boss !== null || s.event !== null || s.olhar !== 0)
+  const ocupado = useGame(s => s.boss !== null || s.event !== null || s.olhar !== 0 || s.fechando)
   useEffect(() => {
     let ultima = -Infinity, some = 0
     const novo = (d: Doc) => {

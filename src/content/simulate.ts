@@ -1,6 +1,7 @@
 /** Validador + simulação de balanceamento. Rodar: node src/content/simulate.ts (lista cada compra da semente 1 do jogador misto). */
+import { melhorCompra } from '../game/dica.ts'
 import { spawn } from 'node:child_process'
-import { falta, forcaPoder, TOTAL_QUEUE, BOSS_AT, DECRETO, DECRETO_RECARGA, PODERES, bloqueado, ramosCompletos, BASE_STATS, CHARGE_SECONDS, COOLDOWN_SECONDS, RECARGA_SECONDS, SLAM_SECONDS, actions, computeStats, isUnlocked, live, tick, upgradeCost, useGame } from '../game/engine.ts'
+import { podeTrocarFoco, DIA_SEGUNDOS, PREMIO_DIA, antiguidade, falta, forcaPoder, TOTAL_QUEUE, BOSS_AT, DECRETO, DECRETO_RECARGA, PODERES, bloqueado, ramosCompletos, BASE_STATS, CHARGE_SECONDS, COOLDOWN_SECONDS, RECARGA_SECONDS, SLAM_SECONDS, actions, computeStats, isUnlocked, live, tick, upgradeCost, useGame } from '../game/engine.ts'
 import type { Branch, Rarity, Stat, Upgrade } from '../game/types.ts'
 import { DOCS } from './docs.ts'
 import { BOSS_QUESTIONS, MILESTONES, QUALITY_LINES, TICKER } from './texts.ts'
@@ -12,7 +13,7 @@ const check = (ok: boolean, msg: string) => { if (!ok) errors.push(msg) }
 
 // ---------- validador ----------
 /** O que cada ramo promete. Um número que decide a escolha só existe no ramo dele. */
-const DONO: Partial<Record<Stat, Branch>> = { people: 'fila', ricochet: 'fila', value: 'dinheiro', chargeSpeed: 'braco', cooldownSpeed: 'braco', paperMax: 'papel', paperSpeed: 'papel', packPrize: 'papel', perfectBonus: 'tinta', perfectWindow: 'tinta', inkMax: 'tinta', bossQuestions: 'equipe', bossExit: 'equipe', bossHelp: 'equipe', inkSpeed: 'tinta', freshStamps: 'tinta', autoRate: 'equipe', critMult: 'jeitinho', comboStep: 'cafe', comboCap: 'cafe', frenzyTime: 'cafe', eventRate: 'sistema', queuePower: 'sistema' }
+const DONO: Partial<Record<Stat, Branch>> = { people: 'fila', ricochet: 'fila', value: 'dinheiro', chargeSpeed: 'braco', cooldownSpeed: 'braco', paperMax: 'papel', paperSpeed: 'papel', packPrize: 'papel', perfectBonus: 'tinta', perfectWindow: 'tinta', inkMax: 'tinta', bossQuestions: 'equipe', bossExit: 'equipe', bossHelp: 'equipe', inkSpeed: 'tinta', freshStamps: 'tinta', autoRate: 'equipe', critMult: 'jeitinho', comboStep: 'cafe', comboCap: 'cafe', frenzyTime: 'cafe', dayPay: 'expediente', morning: 'expediente', lunch: 'expediente', seniority: 'expediente', eventRate: 'sistema', queuePower: 'sistema' }
 function validate() {
   const dup = (a: string[], what: string) => check(new Set(a).size === a.length, `${what} repetido: ${a.filter((x, i) => a.indexOf(x) !== i)}`)
   const len = (s: string, n: number, what: string) => check(s.length > 0 && s.length <= n, `${what} com ${s.length}/${n}: ${s}`)
@@ -31,7 +32,7 @@ function validate() {
 
   const by = new Map(UPGRADES.map(u => [u.id, u]))
   dup(UPGRADES.map(u => u.id), 'id'); dup(UPGRADES.map(u => u.name), 'nome'); dup(UPGRADES.map(u => u.icon), 'ícone'); dup(UPGRADES.map(u => `${u.x},${u.y}`), 'célula')
-  check(Math.abs(UPGRADES.length - 101) <= 4, `upgrades: ${UPGRADES.length}`); check(UPGRADES.filter(u => u.big).length >= 8, 'poucos nós grandes')
+  check(Math.abs(UPGRADES.length - 111) <= 4, `upgrades: ${UPGRADES.length}`); check(UPGRADES.filter(u => u.big).length >= 8, 'poucos nós grandes')
   const root = by.get('raiz'); check(!!root && root.x === 0 && root.y === 0 && !root.requires.length, 'raiz inválida')
   const edges: [Upgrade, Upgrade][] = []
   for (const u of UPGRADES) {
@@ -42,7 +43,7 @@ function validate() {
   }
   for (const u of UPGRADES) { for (const e of u.effects) check(u.id === 'raiz' || !!u.excl || !DONO[e.stat] || DONO[e.stat] === u.branch, `${u.id}: ${e.stat} é do ramo ${DONO[e.stat]}`); for (const r of u.requires) check((by.get(r)?.y ?? 99) < u.y, `${u.id}: não desce`) }
   for (const [a, b] of edges) for (const n of UPGRADES) {
-    if (n === a || n === b) continue
+    if (n === a || n === b || a.id === 'raiz') continue // o fio do Crachá corre reto por cima das colunas
     const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((n.x - a.x) * dx + (n.y - a.y) * dy) / (dx * dx + dy * dy)))
     check(Math.hypot(a.x + t * dx - n.x, a.y + t * dy - n.y) > 0.4, `linha ${a.id}-${b.id} passa em ${n.id}`)
   }
@@ -70,12 +71,14 @@ const SKILLS: Skill[] = [
   { name: 'martelo', perfeito: 0, cps: 6, event: 0.7, think: 4, ativo: 0.75 },
   // calibrado por uma partida de verdade: 10 mil atendidos aos 17 minutos
   { name: 'pessoa', perfeito: 0.45, cps: 3, event: 0.6, think: 10, ativo: 0.7 },
+  // o dono do jogo, pela foto da partida dele: aos 26 minutos, uns 46 níveis e 15 a 30 mil por segundo
+  { name: 'lento', perfeito: 0.3, cps: 2, event: 0.4, think: 15, ativo: 0.35 },
   { name: 'misto', perfeito: 0.6, cps: 5, event: 0.8, think: 4, ativo: 0.85 },
   { name: 'paciente', perfeito: 1, cps: 4, event: 1, think: 3, ativo: 0.97 },
   { name: 'segurador', perfeito: 0.6, cps: 5, event: 0.5, think: 3, ativo: 1 }, // não solta o botão nunca
 ]
-/** `fiel` segue uma linha só desde o começo; o resto é compra de `valor`. */
-type Strategy = 'barato' | 'valor' | 'fiel'
+/** `dica` joga como o dono, mas leva tudo que o 💡 da árvore aponta. `fiel` segue uma linha só desde o começo; o resto é compra de `valor`. */
+type Strategy = 'barato' | 'valor' | 'fiel' | 'dono' | 'dica'
 const DT = 1 / 60, LIMIT = 150 * 60
 
 function income(st: Record<Stat, number>, k: Skill) {
@@ -84,7 +87,7 @@ function income(st: Record<Stat, number>, k: Skill) {
   const per = (k.perfeito * st.perfectBonus * cm + 1 - k.perfeito) * st.value * rar * st.people * (1 + Math.floor(st.ricochet) * 0.5) * (1 + st.critChance * (st.critMult - 1))
   const cycle = (k.perfeito * (1 - st.perfectWindow) + (1 - k.perfeito) * 0.35) * CHARGE_SECONDS / st.chargeSpeed + 0.12 + SLAM_SECONDS + COOLDOWN_SECONDS / st.cooldownSpeed
     + (RECARGA_SECONDS / st.inkSpeed * 0.7 + 0.2) / st.inkMax + (RECARGA_SECONDS / st.paperSpeed * 0.7 + 0.2) / st.paperMax // paradas para molhar e pegar papel
-  return per / cycle * (1 + st.packPrize / 8) * (1 + st.frenzyTime * st.eventRate / 60) + st.autoRate * st.value * 0.6
+  return per / cycle * (1 + st.packPrize / 8) * (1 + st.frenzyTime * 5 / DIA_SEGUNDOS) * (1 + st.morning * 0.44 + st.lunch * 0.11) * antiguidade({ ...useGame.getState(), stats: st }) + per * st.dayPay * PREMIO_DIA / DIA_SEGUNDOS + st.autoRate * st.value * 0.6
 }
 /** Pessoas por segundo, contando equipe e poderes. */
 function vazao(st: Record<Stat, number>, lv: Record<string, number>, k: Skill) {
@@ -100,8 +103,19 @@ const MEIO = 24
 const JUNTA = 180
 /** Depois de tanto tempo juntando (segundos), o jogador desiste do botão caro e leva o melhor que já dá para pagar. Para o Decreto e para o ramo que ele persegue, espera. */
 const PACIENCIA = 130
+/** Joga como o dono: o mais barato de qualquer ramo até VIRA; depois escolhe a linha `foco` e só leva o resto quando é troco. */
+const VIRA = 12
+function escolheDono(open: Upgrade[], k: Skill): Upgrade | undefined {
+  const s = useGame.getState(), now = income(s.stats, k) * k.ativo, feito = ramosCompletos(s.levels).includes(foco as Branch)
+  const dec = open.find(u => u.id === 'decreto'); if (feito) { if (s.levels.decreto) return; if (dec) return dec }
+  const outras = open.filter(u => u.id !== 'decreto').sort((a, b) => upgradeCost(a) - upgradeCost(b)); if (minuto < VIRA || feito) return outras[0]
+  const dele = outras.find(u => u.branch === foco), resto = outras.find(u => u.branch !== foco)
+  return !dele || (resto && upgradeCost(resto) <= now * (upgradeCost(dele) - s.coins <= now * 240 ? 9 : 60)) ? resto : dele
+}
 function choose(strategy: Strategy, k: Skill, jaPaga = false): Upgrade | undefined {
   const s = useGame.getState(), open = UPGRADES.filter(u => (s.levels[u.id] ?? 0) < u.max && isUnlocked(u, s.levels) && !bloqueado(u, s.levels) && (!u.excl || u.id === carreira) && (!jaPaga || upgradeCost(u) <= s.coins))
+  if (strategy === 'dica') { const cargo = open.find(u => u.excl); return cargo && upgradeCost(cargo) <= s.coins ? cargo : melhorCompra(s) ?? escolheDono(open, k) } // o cargo é escolha da pessoa: leva quando pode
+  if (strategy === 'dono') return escolheDono(open, k)
   const now = income(s.stats, k), v0 = vazao(s.stats, s.levels, k)
   const perseguindo = !!foco && !ramosCompletos(s.levels).includes(foco as Branch)
   if (foco && !perseguindo && s.levels.decreto) return // conseguiu o ramo e o Decreto: agora é só carimbar até o fim
@@ -128,13 +142,13 @@ function choose(strategy: Strategy, k: Skill, jaPaga = false): Upgrade | undefin
 }
 function rng(seed: number) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 
-interface Run { first: number; early: number; earlyGap: number; gap: number; gapAt: number; t400: number; tGoal: number; levels: number; nodes: number; buys: [number, string][]; final: string; ramos: number; ramoCompleto: boolean; carreira: string; clique: number[]; avalanche: number; fim300: number; pico: number; filaDecreto: number; n30: number; n45: number; cheia: number; marcos: Record<number, number>; charge: number; cycle: number; trips: number }
+interface Run { dias: number; first: number; early: number; earlyGap: number; gap: number; gapAt: number; t400: number; tGoal: number; levels: number; nodes: number; buys: [number, string][]; final: string; ramos: number; ramoCompleto: boolean; carreira: string; clique: number[]; avalanche: number; fim300: number; pico: number; filaDecreto: number; n30: number; n45: number; cheia: number; marcos: Record<number, number>; charge: number; cycle: number; trips: number }
 function play(k: Skill, strategy: Strategy, seed: number): Run {
   Math.random = rng(seed); useGame.setState({ finais: [] }); actions.reset(); minuto = 0; carreira = ['carimbador', 'chefe', 'rei'][seed % 3]!
   const marcos: Record<number, number> = {}; let n30 = NaN, n45 = NaN, cheia = NaN
   const clique: number[] = [], porClique = () => { const { stats: x } = useGame.getState(); return x.people * (1 + Math.floor(x.ricochet) * 0.5) }; let avalanche = 0, parado = 0, filaDecreto = 0, t700 = NaN, pico = 0, minutoFila = [0]
   const bot = rng(seed * 7919 + 13), buys: [number, string][] = [], visits: number[] = []
-  let ultima = 0, desistiu = 0, impaciente = false
+  let ultima = 0, desistiu = 0, olhou = 0, impaciente = false
   let treeLeft = 0, notice = -1, evKey: unknown = null, evWait = 0, evTry = false, t400 = NaN
   let stamp = -1, waits = true, click = 0 // decisão por carimbada: esperar o verde (com reação) ou martelar
   let want = choose(strategy, k), t = 0
@@ -146,6 +160,7 @@ function play(k: Skill, strategy: Strategy, seed: number): Run {
     if (t >= clique.length * 600) clique.push(porClique()); if (s.levels.decreto && !s.treeOpen) avalanche += DT; if (s.levels.decreto && !filaDecreto) filaDecreto = s.served
     for (const m of [10_000, 100_000, 300_000, 600_000]) if (!marcos[m] && s.served >= m) marcos[m] = t
     if (Number.isNaN(t400) && s.served >= BOSS_AT) t400 = t
+    if (foco && s.levels.raiz && s.foco !== foco && (strategy === 'fiel' || minuto >= (strategy === 'dono' || strategy === 'dica' ? VIRA : MEIO)) && podeTrocarFoco()) actions.especializar(foco as Branch)
     if (s.treeOpen) {
       if ((treeLeft -= DT) <= 0) {
         if (want && s.coins >= upgradeCost(want) && actions.buy(want.id)) { buys.push([t, want.id]); ultima = t; want = choose(strategy, k); treeLeft = 0.8 }
@@ -153,7 +168,8 @@ function play(k: Skill, strategy: Strategy, seed: number): Run {
       }
     } else {
       if (!want) want = choose(strategy, k)
-      if (want && want.id !== 'decreto' && want.branch !== foco && t - Math.max(ultima, desistiu) > PACIENCIA && s.coins < upgradeCost(want)) { desistiu = t; want = choose(strategy, k, true) ?? want; impaciente = true }
+      if (strategy === 'dica' && want && s.coins < upgradeCost(want) && t - olhou > 20) { olhou = t; want = choose(strategy, k) ?? want } // o 💡 também aparece no botão Melhorias
+      if (want && want.id !== 'decreto' && (want.branch !== foco || strategy === 'dono' || strategy === 'dica') && t - Math.max(ultima, desistiu) > PACIENCIA && s.coins < upgradeCost(want)) { desistiu = t; want = choose(strategy, k, true) ?? want; impaciente = true }
       const kind = s.event?.kind
       if (kind !== evKey) { evKey = kind; evWait = 1.5; evTry = bot() < k.event }
       if (kind && kind !== 'sexta' && evTry) { if ((evWait -= DT) <= 0) { actions.hitEvent(); evWait = 0.25 } }
@@ -172,7 +188,7 @@ function play(k: Skill, strategy: Strategy, seed: number): Run {
   const times = [0, ...buys.map(b => b[0]), t]
   for (let i = 1; i < times.length; i++) { const g = times[i]! - times[i - 1]!; if (g > gap) { gap = g; gapAt = times[i - 1]! } if (times[i - 1]! < 300) earlyGap = Math.max(earlyGap, g) }
   const levels = Object.values(s.levels).reduce((a, b) => a + b, 0)
-  return { first: buys[0]?.[0] ?? NaN, early: buys.filter(b => b[0] < 300).length, trips: visits.filter(v => v < 300).length, earlyGap, gap, gapAt, t400, tGoal: s.ended ? t : NaN, levels: levels / TOTAL_LEVELS, nodes: Object.keys(s.levels).length / UPGRADES.length, buys, final: s.final ?? '', ramos: ramosCompletos(s.levels).length, ramoCompleto: !!foco && ramosCompletos(s.levels).includes(foco as Branch), carreira, clique, avalanche, filaDecreto, n30, n45, cheia: Number.isNaN(cheia) ? 1 : cheia / t, fim300: t - t700, pico, marcos,
+  return { dias: s.dia, first: buys[0]?.[0] ?? NaN, early: buys.filter(b => b[0] < 300).length, trips: visits.filter(v => v < 300).length, earlyGap, gap, gapAt, t400, tGoal: s.ended ? t : NaN, levels: levels / TOTAL_LEVELS, nodes: Object.keys(s.levels).length / UPGRADES.length, buys, final: s.final ?? '', ramos: ramosCompletos(s.levels).length, ramoCompleto: !!foco && ramosCompletos(s.levels).includes(foco as Branch), carreira, clique, avalanche, filaDecreto, n30, n45, cheia: Number.isNaN(cheia) ? 1 : cheia / t, fim300: t - t700, pico, marcos,
     charge: CHARGE_SECONDS / s.stats.chargeSpeed, cycle: CHARGE_SECONDS / s.stats.chargeSpeed + SLAM_SECONDS + COOLDOWN_SECONDS / s.stats.cooldownSpeed }
 }
 
@@ -191,7 +207,7 @@ function relatar(nome: string, strategy: Strategy, ramo: string) {
   const comDecreto = runs.filter(r => r.filaDecreto)
   const passou = runs.filter(r => !Number.isNaN(r.tGoal))
   const porCarreira = CARREIRAS.map(n => `${n} ${mmss(fimDe(runs, n))}`).join(', ')
-  console.log(`\n${tag}: 1ª compra ${N(r => r.first)} | até 5min ${N(r => r.early, '')} compras | intervalo máx. até 5min ${N(r => r.earlyGap)}, total ${N(r => r.gap)} | chefão ${T(r => r.t400)} | 10 mil ${T(r => r.marcos[10_000] ?? NaN)} | 100 mil ${T(r => r.marcos[100_000] ?? NaN)} | 300 mil ${T(r => r.marcos[300_000] ?? NaN)} | 600 mil ${T(r => r.marcos[600_000] ?? NaN)} | FIM ${T(r => r.tGoal)} em ${passou.length}/${runs.length} | níveis ${N(r => r.levels * 100, '%')} | compras ${N(r => r.buys.length, '')} | árvore aos 30 min ${N(r => r.n30 * 100, '%')}, aos 45 ${N(r => r.n45 * 100, '%')}, 90% pronta em ${N(r => r.cheia * 100, '%')} da partida`)
+  console.log(`\n${tag}: 1ª compra ${N(r => r.first)} | até 5min ${N(r => r.early, '')} compras | intervalo máx. até 5min ${N(r => r.earlyGap)}, total ${N(r => r.gap)} | chefão ${T(r => r.t400)} | 10 mil ${T(r => r.marcos[10_000] ?? NaN)} | 100 mil ${T(r => r.marcos[100_000] ?? NaN)} | 300 mil ${T(r => r.marcos[300_000] ?? NaN)} | 600 mil ${T(r => r.marcos[600_000] ?? NaN)} | FIM ${T(r => r.tGoal)} em ${passou.length}/${runs.length} | dias ${N(r => r.dias, '')} | níveis ${N(r => r.levels * 100, '%')} | compras ${N(r => r.buys.length, '')} | árvore aos 30 min ${N(r => r.n30 * 100, '%')}, aos 45 ${N(r => r.n45 * 100, '%')}, 90% pronta em ${N(r => r.cheia * 100, '%')} da partida`)
   console.log(`  por carreira : ${porCarreira} | decreto em ${comDecreto.length}/${runs.length}${comDecreto.length ? ` com ${Math.round(med(comDecreto.map(r => r.filaDecreto)) / 1e4)}% da fila, dura ${med(comDecreto.map(r => r.avalanche)).toFixed(0)}s` : ''} | finais ${[...new Set(runs.map(r => r.final || '?'))].map(f => `${f} ${runs.filter(r => (r.final || '?') === f).length}`).join(', ')} | ramos completos ${N(r => r.ramos, '')} | gente/clique a cada 10 min ${Array.from({ length: 6 }, (_, i) => med(runs.map(r => r.clique[i + 1] ?? NaN))).map(n => n.toFixed(0)).join(' ')} | maior espera em ${mmss(med(runs.map(r => r.gapAt)))} | últimos 300 mil em ${N(r => r.fim300)} | minuto mais cheio antes do decreto ${N(r => r.pico / 1000, ' mil')}`)
   if (ramo) console.log(`  linha ${ramo} pronta em ${T(r => { const n = UPGRADES.filter(u => u.branch === ramo && !u.excl && u.id !== 'decreto' && u.id !== 'raiz').reduce((a, u) => a + u.max, 0), b = r.buys.filter(b => { const u = UPGRADES.find(x => x.id === b[1])!; return u.branch === ramo && !u.excl && u.id !== 'decreto' && u.id !== 'raiz' }); return b.length >= n ? b[n - 1]![0] : NaN })}`)
   if (process.argv[4]) for (const r of runs) console.log(`  ${r.carreira}: fim ${mmss(r.tGoal)}, 10 mil ${mmss(r.marcos[10_000] ?? NaN)}, 100 mil ${mmss(r.marcos[100_000] ?? NaN)}, decreto ${mmss(r.buys.find(b => b[1] === 'decreto')?.[0] ?? NaN)} em ${Math.round(r.filaDecreto / 1e4)}%, dura ${r.avalanche.toFixed(0)}s, final ${r.final}, espera ${r.gap.toFixed(0)}s em ${mmss(r.gapAt)} por ${r.buys.find(b => b[0] > r.gapAt)?.[1] ?? 'fim'}, esperas ${r.buys.filter((b, i) => i && b[0] - r.buys[i - 1]![0] > 100).map(b => `${mmss(b[0])} ${b[1]}`).join(' ')}, falta ${UPGRADES.filter(u => (!ramo || u.branch === ramo) && !u.excl && r.buys.filter(b => b[1] === u.id).length < u.max).map(u => `${u.id} ${r.buys.filter(b => b[1] === u.id).length}/${u.max}`).join(' ')}`)
@@ -229,7 +245,7 @@ function arvoreCheia() {
     check(Math.min(...tempos) >= 270, `árvore cheia (${n}) zera a fila em ${mmss(Math.min(...tempos))}, mínimo 4:30`)
   }
 }
-const JOGOS = ['misto,barato,', 'misto,valor,', 'pessoa,valor,', 'pessoa,barato,', 'martelo,valor,', 'paciente,valor,', 'segurador,valor,', ...['fila', 'dinheiro', 'braco', 'papel', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema'].flatMap(r => [`pessoa,valor,${r}`, `pessoa,fiel,${r}`])]
+const JOGOS = ['misto,barato,', 'misto,valor,', 'pessoa,valor,', 'pessoa,barato,', 'martelo,valor,', 'lento,valor,', 'lento,dono,fila', 'lento,dono,dinheiro', 'lento,dica,fila', 'lento,dica,dinheiro', 'pessoa,dica,fila', 'pessoa,dono,fila', 'paciente,fiel,fila', 'paciente,fiel,dinheiro', 'paciente,valor,', 'segurador,valor,', ...['fila', 'dinheiro', 'braco', 'papel', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema', 'expediente'].flatMap(r => [`pessoa,valor,${r}`, `pessoa,fiel,${r}`])]
 if (process.argv[2] && process.argv[2] !== 'todos') {
   const [n, e, f] = process.argv[2].split(','); relatar(n!, e as Strategy, f ?? '')
 } else { // cada tipo de jogador num processo

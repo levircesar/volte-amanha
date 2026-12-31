@@ -22,10 +22,24 @@ export const MAX_CHARGE = 1
 export const MIN_CHARGE = 0.35
 export const BASE_STATS: Record<Stat, number> = {
   chargeSpeed: 1, cooldownSpeed: 1, value: 1, perfectBonus: 3, perfectWindow: 0.08, comboStep: 0.1, comboCap: 10,
-  critChance: 0.04, critMult: 5, people: 1, autoRate: 0, luck: 1, ricochet: 0, frenzyTime: 12, eventRate: 1, queuePower: 1,
+  critChance: 0.04, critMult: 5, people: 1, autoRate: 0, luck: 1, ricochet: 0, frenzyTime: 9, eventRate: 1, queuePower: 1,
   inkMax: 12, inkSpeed: 1, freshStamps: 3, paperMax: 16, paperSpeed: 1, packPrize: 1,
-  bossQuestions: 1, bossExit: 1, bossHelp: 0,
+  bossQuestions: 1, bossExit: 1, bossHelp: 0, dayPay: 1, morning: 0, lunch: 0, seniority: 0,
 }
+/** O expediente, em horas. O relógio para às 16h59, dura o que `frenzyTime` mandar, e às 17h o dia fecha. */
+export const ABRE = 8, ULTIMO_MINUTO = 16 + 59 / 60, MEIO_DIA = 12, VOLTA_ALMOCO = 13
+/** Segundos de jogo entre as 8h e as 16h59. */
+export const DIA_SEGUNDOS = 190
+/** O que cada dia fechado paga, em carimbadas típicas. */
+export const PREMIO_DIA = 7
+/** A antiguidade para de crescer aqui. */
+export const DIAS_DE_CASA = 15
+/** Quanto dura o fechamento: na primeira vez dá para ler com calma. */
+export const duracaoFecho = (dia: number) => dia <= 1 ? 4.5 : 2.5
+/** Todo quinto dia é sexta-feira de verdade. */
+export const ehSexta = (dia: number) => dia % 5 === 0
+/** Quem está carimbando sem parar não pula o fechamento sem querer. */
+export const TRAVA_FECHO = 0.9
 /** Molhar o carimbo e pegar um maço, sem melhorias. Clicar durante a ação apressa. */
 export const RECARGA_SECONDS = 0.8
 /** Melhorias que fazem cada recarga sozinhas. */
@@ -45,6 +59,8 @@ export const EVENTOS: Record<Exclude<EventKind, 'sexta'>, { dura: number; need: 
 }
 /** Quando tinta, papel e carimbo já andam sozinhos, os eventos vêm neste tanto do intervalo: é a hora em que a mão está livre. */
 const PRESSA_AUTO = 0.55
+/** Depois desta hora não começa evento novo: as 16h59 estão chegando. */
+const SEM_EVENTO = 16.5
 /** Combo que acende o Carimbo em Chamas. */
 export const FOGO_COMBO = 10
 /** Poderes: a cada quantas carimbadas, e quantas carimbadas comuns eles valem em gente e em coxinha. */
@@ -58,7 +74,7 @@ export const RARITY_MULT: Record<Rarity, number> = { comum: 1, urgente: 3, raro:
 const WEIGHT: Record<Rarity, number> = { comum: 80, urgente: 14, raro: 4.5, dourado: 1.2, amaldicoado: 0.3 }
 
 /** Estado por frame, MUTÁVEL e fora do React. Leia em useFrame/rAF; nunca escreva fora deste arquivo. */
-export const live = { phase: 'ready' as 'ready' | 'charging' | 'slamming' | 'cooldown' | 'esperando' | 'molhando' | 'pegando', charge: 0, t: 0, held: false, guardado: false, /** molhar ou pegar papel pedido durante a batida */ pedido: null as Insumo | null, /** segundos até o próximo Decreto */ decreto: 0, /** relógio do prólogo */ abertura: 0, encostou: false, semDoc: false, /** senha de quem está no guichê: a fila inteira sai dela */ senha: 0, /** quem está no guichê já foi carimbado: o próximo papel é da próxima senha */ atendido: false }
+export const live = { phase: 'ready' as 'ready' | 'charging' | 'slamming' | 'cooldown' | 'esperando' | 'molhando' | 'pegando', charge: 0, t: 0, held: false, guardado: false, /** molhar ou pegar papel pedido durante a batida */ pedido: null as Insumo | null, /** segundos até o próximo Decreto */ decreto: 0, /** relógio do prólogo */ abertura: 0, /** relógio do fechamento do dia */ fecho: 0, encostou: false, semDoc: false, /** senha de quem está no guichê: a fila inteira sai dela */ senha: 0, /** quem está no guichê já foi carimbado: o próximo papel é da próxima senha */ atendido: false }
 
 /** Números da partida, para o relatório. `parcial`: a partida é de antes de o jogo contar. */
 export interface Conta { cliques: number; verdes: number; criticos: number; folhas: number; equipe: number; poderes: number; maiorLeva: number; tintas: number; macos: number; pancadas: number; carinhos: number; parcial: boolean }
@@ -75,6 +91,12 @@ export interface State {
   tinta: number; papel: number; fresca: number
   /** O prólogo está passando: nada de jogo ainda. */
   abertura: boolean
+  /** Dia de trabalho (1 é o primeiro) e hora do expediente, de ABRE a ULTIMO_MINUTO. */
+  dia: number; hora: number
+  /** Deu 17h: o dia está fechando e o jogo espera. */
+  fechando: boolean
+  /** Ramo da especialidade (mais barato) e o dia em que foi escolhido. */
+  foco: Branch | null; focoDia: number
   treeOpen: boolean; ended: boolean;
   /** Final desta partida e os já vistos, que sobrevivem ao recomeço. */
   final: string | null; finais: string[]; muted: boolean; playSeconds: number
@@ -117,7 +139,7 @@ function makeDoc(luck: number): Doc {
 }
 const fresh = () => ({
   coins: 0, earned: 0, served: 0, stamps: 0, combo: 0, bestCombo: 0, levels: {} as Record<string, number>, stats: { ...BASE_STATS },
-  doc: makeDoc(1), event: null, boss: null, saida: 0, chefes: 0, olhar: 0 as State['olhar'], tinta: BASE_STATS.inkMax, papel: BASE_STATS.paperMax, fresca: 0, treeOpen: false, ended: false, final: null as string | null, playSeconds: 0, conta: { ...CONTA },
+  doc: makeDoc(1), event: null, boss: null, saida: 0, chefes: 0, olhar: 0 as State['olhar'], tinta: BASE_STATS.inkMax, papel: BASE_STATS.paperMax, fresca: 0, treeOpen: false, ended: false, final: null as string | null, playSeconds: 0, conta: { ...CONTA }, dia: 1, hora: ABRE, fechando: false, foco: null as Branch | null, focoDia: 0,
 })
 export const useGame = create<State>()(() => ({ ...fresh(), started: false, abertura: false, muted: false, finais: lerFinais() }))
 const get = useGame.getState, set = useGame.setState
@@ -126,35 +148,32 @@ let ultimoEvento: EventKind | null = null
 let ajudaT = 0, nextEvent = 60, bossRetryAt = BOSS_AT, saveT = 0
 const MUDO = 'volte-amanha-mudo'
 function lerFinais(): string[] { const d = ler(FINAIS_VISTOS); return Array.isArray(d) ? d.filter(x => FINAIS.some(f => f.id === x)) : [] }
-const precoCheio = (u: Upgrade, level: number) => Math.ceil(u.cost * u.growth ** level)
+export const precoCheio = (u: Upgrade, level: number) => Math.ceil(u.cost * u.growth ** level)
 /** Conta para o ramo: o Crachá, os cargos e o Decreto ficam de fora. */
 const doRamo = (u: Upgrade) => u.id !== 'raiz' && u.id !== 'decreto' && !u.excl
 const NIVEIS_RAMO = UPGRADES.reduce((t, u) => { if (doRamo(u)) t[u.branch] = (t[u.branch] ?? 0) + u.max; return t }, {} as Partial<Record<Branch, number>>)
-/** Força do desconto: com a linha inteira à frente de todas as outras, o preço cairia até 10^-ESPECIALISTA. */
-const ESPECIALISTA = 3
-let deLevels: Record<string, number> | null = null, aEspecialidade: { ramo: Branch; paga: number } | null = null
-/** A linha mais avançada (em proporção) e a parte do preço que se paga nela. O desconto cresce com a distância para a segunda:
- *  quem segue uma linha paga menos, quem sobe todas juntas paga o preço normal, e trocar de linha nunca dá salto. */
-export function especialidade(levels = get().levels) {
-  if (levels === deLevels) return aEspecialidade
-  const tem: Partial<Record<Branch, number>> = {}
-  for (const u of UPGRADES) if (doRamo(u) && levels[u.id]) tem[u.branch] = (tem[u.branch] ?? 0) + levels[u.id]! / NIVEIS_RAMO[u.branch]!
-  const [um, dois] = Object.entries(tem).sort((a, b) => b[1] - a[1])
-  deLevels = levels; return aEspecialidade = um ? { ramo: um[0] as Branch, paga: 10 ** (-ESPECIALISTA * (um[1] - (dois?.[1] ?? 0))) } : null
-}
-export const upgradeCost = (u: Upgrade, level = get().levels[u.id] ?? 0, levels = get().levels) => {
-  const e = doRamo(u) ? especialidade(levels) : null
-  return e?.ramo === u.branch ? Math.max(1, Math.ceil(precoCheio(u, level) * e.paga)) : precoCheio(u, level)
-}
+/** Desconto da especialidade: começa em FOCO_BASE e cresce até FOCO_BASE + FOCO_CRESCE conforme o ramo enche. */
+export const FOCO_BASE = 0.45, FOCO_CRESCE = 0.5
+/** Parte do ramo já comprada, em níveis (0 a 1). */
+export const parteDoRamo = (b: Branch, levels = get().levels) => UPGRADES.reduce((t, u) => t + (u.branch === b && doRamo(u) ? levels[u.id] ?? 0 : 0), 0) / NIVEIS_RAMO[b]!
+/** Desconto que este ramo tem (se for a especialidade) ou teria (se virasse). */
+export const descontoDoFoco = (b: Branch, levels = get().levels) => FOCO_BASE + FOCO_CRESCE * parteDoRamo(b, levels)
+/** Preço de agora: a especialidade paga menos. Crachá, cargos e Decreto não entram. */
+export const upgradeCost = (u: Upgrade, level = get().levels[u.id] ?? 0, levels = get().levels) =>
+  get().foco === u.branch && doRamo(u) ? Math.max(1, Math.ceil(precoCheio(u, level) * (1 - descontoDoFoco(u.branch, levels)))) : precoCheio(u, level)
+/** No primeiro dia troca à vontade; depois, uma vez por dia. Ramo completo fica: o diploma é para sempre. */
+export const podeTrocarFoco = (s: State = get()) => !s.foco || (!ramosCompletos(s.levels).includes(s.foco) && (s.dia <= 1 || s.dia > s.focoDia))
 /** O Decreto precisa da assinatura do Seu Osvaldo: só abre depois da última visita dele, com a fila já no fim. */
 export const assinado = (u: Upgrade) => u.id !== 'decreto' || get().chefes >= CHEFES.length
 export const isUnlocked = (u: Upgrade, levels = get().levels) => !u.requires.length || (assinado(u) && u.requires.some(r => (levels[r] ?? 0) > 0))
 /** Escolha única: outro do mesmo grupo já foi comprado. */
 export const bloqueado = (u: Upgrade, levels = get().levels) => !!u.excl && UPGRADES.some(o => o !== u && o.excl === u.excl && (levels[o.id] ?? 0) > 0)
 /** Ramos com todas as melhorias no máximo (carreiras e o Decreto não contam). */
-export const ramosCompletos = (levels = get().levels): Branch[] => (['fila', 'dinheiro', 'braco', 'papel', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema'] as const).filter(b => UPGRADES.every(u => u.branch !== b || u.excl || u.id === 'decreto' || (levels[u.id] ?? 0) >= u.max))
+export const ramosCompletos = (levels = get().levels): Branch[] => (['fila', 'dinheiro', 'braco', 'papel', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema', 'expediente'] as const).filter(b => UPGRADES.every(u => u.branch !== b || u.excl || u.id === 'decreto' || (levels[u.id] ?? 0) >= u.max))
 function decidirFinal(s: State): string {
-  const ramos = ramosCompletos(s.levels); if (ramos.length >= 4) return 'tudo'
+  const ramos = ramosCompletos(s.levels)
+  if (s.foco && ramos.includes(s.foco) && !s.finais.includes(s.foco)) return s.foco // quem seguiu uma linha até o fim vê o final dela primeiro
+  if (ramos.length >= 4) return 'tudo'
   // com mais de um ramo completo, vale um final ainda não visto; entre eles, o ramo em que a pessoa mais investiu
   const gasto = (b: Branch) => UPGRADES.reduce((t, u) => { if (u.branch === b && !u.excl && u.id !== 'decreto') for (let l = 0; l < u.max; l++) t += precoCheio(u, l); return t }, 0)
   if (ramos.length) { const porGasto = [...ramos].sort((a, b) => gasto(b) - gasto(a)); return porGasto.find(r => !s.finais.includes(r)) ?? porGasto[0]! }
@@ -164,17 +183,21 @@ export const comboMult = (s: State = get()) => 1 + Math.min(s.combo, s.stats.com
 /** O Seu Osvaldo está no guichê (ou ainda se despedindo): ninguém é atendido. */
 export const filaTravada = (s: State = get()) => !!s.boss || s.saida > 0
 export const frenzy = () => get().event?.kind === 'sexta'
+/** Ganho extra pela hora: manhã e almoço, para quem investiu no Expediente. */
+export const ganhoDaHora = (s: State = get()) => 1 + (s.hora < MEIO_DIA ? s.stats.morning : s.hora < VOLTA_ALMOCO ? s.stats.lunch : 0)
+/** Ganho extra por tempo de casa. */
+export const antiguidade = (s: State = get()) => 1 + s.stats.seniority * Math.min(s.dia, DIAS_DE_CASA)
 export function qualityOf(charge: number, w = get().stats.perfectWindow): Quality {
   return charge >= 1 - w ? 'perfeito' : 'ok' // nunca há erro
 }
 /** Quanto a sorte e o crítico rendem em média, em relação ao começo do jogo (1). */
-const mediaSorte = (st: Record<Stat, number>) => {
+export const mediaSorte = (st: Record<Stat, number>) => {
   let peso = 0, valor = 0; for (const r of Object.keys(WEIGHT) as Rarity[]) { const w = WEIGHT[r] * (r === 'comum' ? 1 : st.luck); peso += w; valor += w * RARITY_MULT[r] }
   return valor / peso * (1 + st.critChance * (st.critMult - 1))
 }
 const SORTE_INICIAL = mediaSorte(BASE_STATS)
 /** Valor típico de uma carimbada boa, para prêmios proporcionais: acompanha todos os ramos, então prêmio nunca vira troco. */
-export const typicalGain = (s: State = get()) => s.stats.value * s.stats.perfectBonus * s.stats.people * (1 + Math.floor(s.stats.ricochet) * 0.5) * comboMult(s) * mediaSorte(s.stats) / SORTE_INICIAL
+export const typicalGain = (s: State = get()) => s.stats.value * s.stats.perfectBonus * s.stats.people * (1 + Math.floor(s.stats.ricochet) * 0.5) * comboMult(s) * antiguidade(s) * mediaSorte(s.stats) / SORTE_INICIAL
 
 function gainServed(coins: number, people: number) {
   const s = get(); if (filaTravada(s)) people = 0
@@ -224,6 +247,7 @@ export const actions = {
   abrirGuiche() { if (!get().abertura) return; set({ abertura: false }); actions.start() },
   press() {
     const s = get(); if (!s.started || s.abertura || s.treeOpen || s.ended) return
+    if (s.fechando) { live.held = true; if (live.fecho >= TRAVA_FECHO) abrirDia(); return }
     live.held = true; conte({ cliques: s.conta.cliques + 1 })
     if (live.phase === 'esperando') { emit('faltou', falta() ?? 'tinta'); return } // recarregar é só no medidor ou na tecla
     if (live.phase === 'molhando' || live.phase === 'pegando') return
@@ -235,7 +259,7 @@ export const actions = {
   },
   /** Molhar ou pegar papel: a tecla (R, F) ou o medidor. Vale antes de acabar, e repetir durante a recarga apressa. */
   recarregar(tipo: Insumo) {
-    const s = get(); if (!s.started || s.abertura || s.treeOpen || s.ended || s.levels[AUTO[tipo]]) return
+    const s = get(); if (!s.started || s.abertura || s.treeOpen || s.ended || s.fechando || s.levels[AUTO[tipo]]) return
     if (live.phase === (tipo === 'tinta' ? 'molhando' : 'pegando')) { live.t += duracaoRecarga(tipo) * 0.12; emit('nudge', undefined); return }
     if ((live.phase === 'charging' || live.phase === 'ready' || live.phase === 'esperando') && s[tipo] < Math.round(s.stats[tipo === 'tinta' ? 'inkMax' : 'paperMax'])) iniciarRecarga(tipo)
     else if (live.phase === 'esperando') emit('faltou', falta() ?? tipo) // apertou o que já está cheio
@@ -246,8 +270,14 @@ export const actions = {
     const u = UPGRADES.find(x => x.id === id), s = get(); if (!u) return false
     const l = s.levels[id] ?? 0, c = upgradeCost(u, l)
     if (l >= u.max || !isUnlocked(u, s.levels) || bloqueado(u, s.levels) || s.coins < c) { emit('denied', undefined); return false }
-    const levels = { ...s.levels, [id]: l + 1 }
-    set({ coins: s.coins - c, levels, stats: computeStats(levels) }); emit('buy', { upgrade: u, level: l + 1 }); save(); return true
+    const levels = { ...s.levels, [id]: l + 1 }, estreia = !s.foco && doRamo(u) && !UPGRADES.some(o => doRamo(o) && s.levels[o.id])
+    set({ coins: s.coins - c, levels, stats: computeStats(levels), ...(estreia ? { foco: u.branch, focoDia: s.dia } : {}) }); // a primeira melhoria depois do Crachá escolhe a especialidade
+    emit('buy', { upgrade: u, level: l + 1 }); save(); return true
+  },
+  /** Troca a especialidade. Devolve false se hoje não dá mais. */
+  especializar(b: Branch) {
+    const s = get(); if (s.foco === b || !s.levels.raiz || ramosCompletos(s.levels).includes(b) || !podeTrocarFoco(s)) { emit('denied', undefined); return false }
+    set({ foco: b, focoDia: s.dia }); emit('ui', 'click'); save(); return true
   },
   setTree(open: boolean) { live.held = false; set({ treeOpen: open }); emit('ui', open ? 'open' : 'close') },
   virar(d: -1 | 1) { const s = get(); if (!s.started || s.abertura || s.treeOpen || s.ended) return; set({ olhar: Math.max(-1, Math.min(1, s.olhar + d)) as State['olhar'] }) },
@@ -261,11 +291,11 @@ export const actions = {
     if (hits >= e.need) endEvent(true)
   },
   startEvent(kind: EventKind) {
-    if (get().event || get().boss) return
+    if (get().event || get().boss || get().fechando) return
     const total = kind === 'sexta' ? get().stats.frenzyTime : EVENTOS[kind].dura
     set({ event: { kind, left: total, total, hits: 0, need: kind === 'sexta' ? 1 : EVENTOS[kind].need } }); emit('eventStart', kind)
   },
-  startBoss() { if (get().event) return; const tudo = CHEFES[Math.min(get().chefes, CHEFES.length - 1)]!.hp, max = Math.ceil(tudo * get().stats.bossQuestions); ajudaT = 0; set({ boss: { hp: max, max, equipe: tudo - max, left: 60, total: 60, question: pick(BOSS_QUESTIONS) } }); emit('bossStart', undefined) },
+  startBoss() { if (get().event || get().fechando) return; const tudo = CHEFES[Math.min(get().chefes, CHEFES.length - 1)]!.hp, max = Math.ceil(tudo * get().stats.bossQuestions); ajudaT = 0; set({ boss: { hp: max, max, equipe: tudo - max, left: 60, total: 60, question: pick(BOSS_QUESTIONS) } }); emit('bossStart', undefined) },
   /** Volta ao hub. Partida em andamento fica salva. */
   menu() { live.held = false; if (get().ended) actions.reset(); else save(); set({ started: false, treeOpen: false }) },
   reset() { apagar(PARTIDA); salvo = ''; live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; live.senha = 0; live.atendido = false; ultimoEvento = null; nextEvent = 60; bossRetryAt = BOSS_AT; autoAcc = desdeCarimbo = 0; set({ ...fresh(), started: true }); emit('newDoc', get().doc) },
@@ -275,12 +305,22 @@ function endEvent(won: boolean) {
   const p = won && e.kind !== 'sexta' ? EVENTOS[e.kind] : null, gain = p ? Math.ceil(typicalGain() * p.ganho) : 0, people = p ? Math.round(porClique() * p.gente) : 0
   const l = get().levels, auto = l[AUTO.tinta] && l[AUTO.papel] && l.dedo
   set({ event: null }); if (p) gainServed(gain, people)
-  nextEvent = (55 + Math.random() * 35) / get().stats.eventRate * (auto ? PRESSA_AUTO : 1)
+  if (e.kind !== 'sexta') nextEvent = (66 + Math.random() * 42) / get().stats.eventRate * (auto ? PRESSA_AUTO : 1)
   emit('eventEnd', { kind: e.kind, won, gain, people })
+  if (e.kind === 'sexta' && !get().ended) fecharDia()
+}
+/** 17h: paga o dia e congela o jogo até amanhecer. Nada se perde na virada. */
+function fecharDia() {
+  const s = get(), gain = Math.ceil(typicalGain(s) * PREMIO_DIA * s.stats.dayPay)
+  gainServed(gain, 0); live.fecho = 0; set({ fechando: true, olhar: 0 }); emit('fimDia', { dia: s.dia, gain })
+}
+function abrirDia() {
+  if (!get().fechando) return
+  const dia = get().dia + 1; set({ fechando: false, dia, hora: ABRE }); emit('diaNovo', dia); save()
 }
 /** Nunca o mesmo evento duas vezes seguidas; os novos entram depois que a pessoa já conhece os primeiros. */
 function sortearEvento(): EventKind {
-  const todos: EventKind[] = get().playSeconds < 240 ? ['sexta', 'sistema', 'caramelo'] : ['sexta', 'sistema', 'caramelo', 'furafila', 'ventania', 'telefone']
+  const todos: EventKind[] = get().playSeconds < 240 ? ['sistema', 'caramelo'] : ['sistema', 'caramelo', 'furafila', 'ventania', 'telefone']
   return ultimoEvento = pick(todos.filter(k => k !== ultimoEvento))
 }
 /** A equipe só trabalha com você: cada carimbada aciona o que ela fez desde a anterior, no máximo EQUIPE_MAX segundos. */
@@ -294,7 +334,7 @@ function impact() {
   const crit = q !== 'falhou' && Math.random() < st.critChance
   const rico = q === 'falhou' ? 0 : Math.floor(st.ricochet)
   const people = q === 'falhou' ? 0 : Math.max(1, Math.round(st.people * (1 + rico * 0.5)))
-  const mult = (q === 'perfeito' ? st.perfectBonus : q === 'torto' ? 0.5 : 1) * (1 + Math.min(combo, st.comboCap) * st.comboStep) * (crit ? st.critMult : 1) * (frenzy() ? 3 : 1) * (s.levels.fogo && combo >= FOGO_COMBO ? 1.5 : 1) * (s.fresca > 0 ? 2 : 1) * (travada ? TRAVADA_PAGA : 1)
+  const mult = (q === 'perfeito' ? st.perfectBonus : q === 'torto' ? 0.5 : 1) * (1 + Math.min(combo, st.comboCap) * st.comboStep) * (crit ? st.critMult : 1) * (frenzy() ? 3 : 1) * (s.levels.fogo && combo >= FOGO_COMBO ? 1.5 : 1) * (s.fresca > 0 ? 2 : 1) * ganhoDaHora(s) * antiguidade(s) * (travada ? TRAVADA_PAGA : 1)
   const gain = q === 'falhou' ? 0 : Math.max(1, Math.round(st.value * RARITY_MULT[doc.rarity] * st.people * (1 + rico * 0.5) * mult))
   set({ combo, bestCombo: Math.max(s.bestCombo, combo), stamps: s.stamps + 1, papel: s.papel - 1, tinta: frenzy() ? s.tinta : s.tinta - 1, fresca: Math.max(0, s.fresca - 1) }) // na Sexta, a tinta não acaba
   autoAcc += st.autoRate * Math.min(desdeCarimbo, EQUIPE_MAX); desdeCarimbo = 0
@@ -346,7 +386,10 @@ export function tick(rawDt: number) {
   const dt = Math.min(rawDt, 0.1), speed = frenzy() ? 2 : 1
   if ((saveT += dt) > 5) { saveT = 0; save() }
   if (s.treeOpen) return // árvore ou pausa: tudo espera, inclusive o relógio
-  set({ playSeconds: s.playSeconds + dt })
+  if (s.fechando) { if ((live.fecho += dt) >= duracaoFecho(s.dia)) abrirDia(); return }
+  // o relógio da parede para com o Seu Osvaldo no guichê e nas 16h59
+  const anda = !filaTravada(s) && !frenzy()
+  set({ playSeconds: s.playSeconds + dt, ...(anda ? { hora: Math.min(ULTIMO_MINUTO, s.hora + dt * (ULTIMO_MINUTO - ABRE) / DIA_SEGUNDOS) } : {}) })
   desdeCarimbo += dt; live.decreto = Math.max(0, live.decreto - dt)
   if (live.phase === 'ready') { live.phase = 'charging'; live.charge = 0; emit('charge', undefined) }
   else if (live.phase === 'charging') {
@@ -379,20 +422,21 @@ export function tick(rawDt: number) {
   } }
   else if (c.event) { const left = c.event.left - dt; if (left <= 0) endEvent(c.event.kind === 'sexta'); else set({ event: { ...c.event, left } }) }
   else if (c.chefes < CHEFES.length && c.served >= bossRetryAt) actions.startBoss()
-  else if ((nextEvent -= dt) <= 0) actions.startEvent(sortearEvento())
+  else if (c.saida <= 0 && c.hora >= ULTIMO_MINUTO) actions.startEvent('sexta')
+  else if ((nextEvent -= dt) <= 0 && c.hora < SEM_EVENTO) actions.startEvent(sortearEvento())
 }
-function retrato() { const { coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, conta } = get(); return { conta, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, em: Date.now() } }
+function retrato() { const { fechando, dia, hora, foco, focoDia, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, conta } = get(); return { dia: fechando ? dia + 1 : dia, hora: fechando ? ABRE : hora, foco, focoDia, conta, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, em: Date.now() } }
 /** Marca do último automático: parado na pausa, o jogo não regrava a mesma coisa. */
 let salvo = ''
 export function save() {
   const s = get(); if (s.ended || !s.started) return
-  const marca = `${s.playSeconds}|${s.coins}|${s.stamps}|${s.muted}`
+  const marca = `${s.playSeconds}|${s.coins}|${s.stamps}|${s.muted}|${s.foco}`
   if (marca !== salvo && gravar(PARTIDA, retrato())) salvo = marca
 }
 /** Partida concluída vai para o histórico, a mais nova na frente. */
 function arquivar(final: string) {
   const { playSeconds, served, stamps, bestCombo, levels, conta } = get(), h = ler(HISTORICO)
-  const corrida: Corrida = { id: novoId(), final, em: Date.now(), playSeconds, served, stamps, bestCombo, melhorias: Object.keys(levels).length, conta: { ...conta } }
+  const corrida: Corrida = { id: novoId(), final, em: Date.now(), playSeconds, served, stamps, bestCombo, melhorias: Object.keys(levels).length, conta: { ...conta, dias: get().dia } }
   gravar(HISTORICO, [corrida, ...(Array.isArray(h) ? h : [])].slice(0, MAX_CORRIDAS))
 }
 /** Põe uma partida guardada no jogo. Devolve false se ela não serve. */
@@ -401,8 +445,11 @@ function aplicar(d: any): boolean {
   salvo = ''
   const { coins = 0, earned = 0, served = 0, stamps = 0, bestCombo = 0, levels, muted = get().muted, playSeconds = 0 } = d, chefes = d.chefes ?? (d.bossBeaten ? 1 : 0) // salvo antigo: um chefão só
   live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; live.senha = stamps; live.atendido = false; nextEvent = 60; autoAcc = desdeCarimbo = 0
+  // salvo de antes do relógio: o dia sai do tempo jogado
+  const giro = DIA_SEGUNDOS + BASE_STATS.frenzyTime, dia = d.dia ?? 1 + Math.floor(playSeconds / giro), hora = Math.max(ABRE, Math.min(ULTIMO_MINUTO, d.hora ?? ABRE + (playSeconds % giro) / DIA_SEGUNDOS * (ULTIMO_MINUTO - ABRE)))
+  const foco: Branch | null = d.foco in NIVEIS_RAMO ? d.foco : null, focoDia = foco ? d.focoDia ?? 0 : 0
   const stats = computeStats(levels), conta: Conta = { ...CONTA, ...(d.conta ?? { parcial: stamps > 0 }) }
-  set({ ...fresh(), conta, coins, earned, served, stamps, bestCombo, levels, muted, playSeconds, chefes, stats, tinta: Math.round(stats.inkMax), papel: Math.round(stats.paperMax) })
+  set({ ...fresh(), conta, coins, earned, served, stamps, bestCombo, levels, muted, playSeconds, dia, hora, foco, focoDia, chefes, stats, tinta: Math.round(stats.inkMax), papel: Math.round(stats.paperMax) })
   bossRetryAt = Math.max(CHEFES[chefes]?.em ?? Infinity, served)
   return true
 }

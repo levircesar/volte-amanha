@@ -54,6 +54,6 @@ function Linha({ c }: { c: Corrida }) {
   return <li>
     <span className="ficha-icone" aria-hidden="true">{f?.icone ?? '📄'}</span>
     <div><b>{f?.nome ?? 'Final arquivado'}</b><small>{dataHora(c.em)}</small>
-      <small>{duracao(c.playSeconds)} · combo {inteiro(c.bestCombo)} · {inteiro(c.melhorias)} {c.melhorias === 1 ? 'melhoria' : 'melhorias'}</small></div>
+      <small>{typeof c.conta?.dias === 'number' && `${c.conta.dias} ${c.conta.dias === 1 ? 'dia' : 'dias'} · `}{duracao(c.playSeconds)} · combo {inteiro(c.bestCombo)} · {inteiro(c.melhorias)} {c.melhorias === 1 ? 'melhoria' : 'melhorias'}</small></div>
   </li>
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { Group } from 'three'
 import type { EventKind } from '../../game/types.ts'
-import { TOTAL_QUEUE, filaTravada, live, useGame } from '../../game/engine.ts'
+import { TOTAL_QUEUE, ehSexta, filaTravada, live, useGame } from '../../game/engine.ts'
 import { on } from '../../game/bus.ts'
 import { criarSala } from './sala.ts'
 import { criarMultidao } from './multidao.ts'
@@ -12,9 +12,9 @@ import { aprox } from './geo.ts'
 /** Quantos lugares a fila recua enquanto o chefão ocupa o guichê. */
 const RECUO_CHEFE = 3.4
 
-const NO_EVENTO: Record<EventKind, string> = { sexta: 'SEXTOU!', sistema: 'SEM SISTEMA', caramelo: 'AU!', furafila: 'FURARAM!', ventania: 'VENTANIA', telefone: 'ATENDE!' }
+const NO_EVENTO: Record<EventKind, string> = { sexta: '16:59', sistema: 'SEM SISTEMA', caramelo: 'AU!', furafila: 'FURARAM!', ventania: 'VENTANIA', telefone: 'ATENDE!' }
 /** O painel chama a senha de quem está no guichê. Quando acontece algo fora da rotina, comenta. */
-const letreiro = (s: ReturnType<typeof useGame.getState>, senha: number) => s.abertura ? 'BEM-VINDO' : s.ended || s.served >= TOTAL_QUEUE * 0.99 ? 'FALTA 1' : filaTravada(s) ? 'TRAVOU' : s.event ? NO_EVENTO[s.event.kind] : senha.toLocaleString('pt-BR')
+const letreiro = (s: ReturnType<typeof useGame.getState>, senha: number) => s.abertura ? 'BEM-VINDO' : s.ended || s.served >= TOTAL_QUEUE * 0.99 ? 'FALTA 1' : filaTravada(s) ? 'TRAVOU' : s.fechando ? 'FECHADO' : s.event?.kind === 'sexta' && ehSexta(s.dia) ? 'SEXTOU!' : s.event ? NO_EVENTO[s.event.kind] : senha.toLocaleString('pt-BR')
 
 function criarCena() {
   const s = useGame.getState()
@@ -57,7 +57,7 @@ export default function Fila() {
     c.abre = aprox(c.abre, ocupado ? 1 : 0, 4, dt)
     // o número só troca quando a próxima pessoa chega, não na batida do carimbo
     if (c.dono !== live.senha || !s.started) { c.dono = live.senha; c.numero = s.served + 1 }
-    c.sala.atualizar(dt, c.t, calmo, letreiro(s, c.numero), s.event?.kind === 'sexta')
+    c.sala.atualizar(dt, c.t, calmo, letreiro(s, c.numero), s.event?.kind === 'sexta', s.dia)
     c.multidao.atualizar(dt, c.t, calmo, c.abre * RECUO_CHEFE, c.abre, abertura)
     c.frente.atualizar(dt, c.t, calmo, c.abre * RECUO_CHEFE, c.abre, live.phase === 'charging' ? live.charge : 0, chefe, ocupado, abertura)
   })
