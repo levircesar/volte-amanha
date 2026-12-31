@@ -7,6 +7,7 @@ import { VISITORS } from '../content/visitors.ts'
 import { ABERTURA_FIM, CENAS } from './abertura.ts'
 import { FINAIS } from '../content/finais.ts'
 import { BOSS_QUESTIONS, MILESTONES } from '../content/texts.ts'
+import { PARTIDA, FINAIS_VISTOS, HISTORICO, MAX_CORRIDAS, apagar, chaveEspaco, gravar, ler, novoId, type Corrida } from '../conta/cofre.ts'
 
 export const TOTAL_QUEUE = 1_000_000
 /** O Seu Osvaldo volta: em quantos atendidos, com quantas perguntas e quantas carimbadas boas vale o prêmio. O último prêmio banca o Decreto ou o topo de um ramo. */
@@ -123,9 +124,8 @@ const get = useGame.getState, set = useGame.setState
 
 let ultimoEvento: EventKind | null = null
 let ajudaT = 0, nextEvent = 60, bossRetryAt = BOSS_AT, saveT = 0
-const SAVE = 'volte-amanha-v1', MUDO = 'volte-amanha-mudo'
-const FINAIS_VISTOS = 'volte-amanha-finais'
-function lerFinais(): string[] { try { const d = JSON.parse(localStorage.getItem(FINAIS_VISTOS) ?? '[]'); return Array.isArray(d) ? d.filter(x => FINAIS.some(f => f.id === x)) : [] } catch { return [] } }
+const MUDO = 'volte-amanha-mudo'
+function lerFinais(): string[] { const d = ler(FINAIS_VISTOS); return Array.isArray(d) ? d.filter(x => FINAIS.some(f => f.id === x)) : [] }
 export const upgradeCost = (u: Upgrade, level = get().levels[u.id] ?? 0) => Math.ceil(u.cost * u.growth ** level)
 /** O Decreto precisa da assinatura do Seu Osvaldo: só abre depois da última visita dele, com a fila já no fim. */
 export const assinado = (u: Upgrade) => u.id !== 'decreto' || get().chefes >= CHEFES.length
@@ -168,7 +168,7 @@ function gainServed(coins: number, people: number) {
   if (!s.ended && served >= TOTAL_QUEUE) {
     const final = decidirFinal(get()), finais = [...new Set([...get().finais, final])]
     live.held = false; set({ ended: true, treeOpen: false, olhar: 0, boss: null, event: null, final, finais })
-    try { localStorage.setItem(FINAIS_VISTOS, JSON.stringify(finais)); localStorage.removeItem(SAVE) } catch {}
+    gravar(FINAIS_VISTOS, finais); apagar(PARTIDA); arquivar(final)
     emit('demoEnd', undefined)
   }
 }
@@ -249,7 +249,7 @@ export const actions = {
   startBoss() { if (get().event) return; const tudo = CHEFES[Math.min(get().chefes, CHEFES.length - 1)]!.hp, max = Math.ceil(tudo * get().stats.bossQuestions); ajudaT = 0; set({ boss: { hp: max, max, equipe: tudo - max, left: 60, total: 60, question: pick(BOSS_QUESTIONS) } }); emit('bossStart', undefined) },
   /** Volta ao hub. Partida em andamento fica salva. */
   menu() { live.held = false; if (get().ended) actions.reset(); else save(); set({ started: false, treeOpen: false }) },
-  reset() { try { localStorage.removeItem(SAVE) } catch {} ; live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; live.senha = 0; live.atendido = false; ultimoEvento = null; nextEvent = 60; bossRetryAt = BOSS_AT; autoAcc = desdeCarimbo = 0; set({ ...fresh(), started: true }); emit('newDoc', get().doc) },
+  reset() { apagar(PARTIDA); salvo = ''; live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; live.senha = 0; live.atendido = false; ultimoEvento = null; nextEvent = 60; bossRetryAt = BOSS_AT; autoAcc = desdeCarimbo = 0; set({ ...fresh(), started: true }); emit('newDoc', get().doc) },
 }
 function endEvent(won: boolean) {
   const e = get().event; if (!e) return
@@ -363,13 +363,23 @@ export function tick(rawDt: number) {
   else if ((nextEvent -= dt) <= 0) actions.startEvent(sortearEvento())
 }
 function retrato() { const { coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, conta } = get(); return { conta, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, em: Date.now() } }
+/** Marca do último automático: parado na pausa, o jogo não regrava a mesma coisa. */
+let salvo = ''
 export function save() {
-  if (typeof localStorage === 'undefined' || get().ended || !get().started) return
-  try { localStorage.setItem(SAVE, JSON.stringify(retrato())) } catch {}
+  const s = get(); if (s.ended || !s.started) return
+  const marca = `${s.playSeconds}|${s.coins}|${s.stamps}|${s.muted}`
+  if (marca !== salvo && gravar(PARTIDA, retrato())) salvo = marca
+}
+/** Partida concluída vai para o histórico, a mais nova na frente. */
+function arquivar(final: string) {
+  const { playSeconds, served, stamps, bestCombo, levels, conta } = get(), h = ler(HISTORICO)
+  const corrida: Corrida = { id: novoId(), final, em: Date.now(), playSeconds, served, stamps, bestCombo, melhorias: Object.keys(levels).length, conta: { ...conta } }
+  gravar(HISTORICO, [corrida, ...(Array.isArray(h) ? h : [])].slice(0, MAX_CORRIDAS))
 }
 /** Põe uma partida guardada no jogo. Devolve false se ela não serve. */
 function aplicar(d: any): boolean {
   if (!d?.levels || (d.served ?? 0) >= TOTAL_QUEUE) return false
+  salvo = ''
   const { coins = 0, earned = 0, served = 0, stamps = 0, bestCombo = 0, levels, muted = get().muted, playSeconds = 0 } = d, chefes = d.chefes ?? (d.bossBeaten ? 1 : 0) // salvo antigo: um chefão só
   live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; live.senha = stamps; live.atendido = false; nextEvent = 60; autoAcc = desdeCarimbo = 0
   const stats = computeStats(levels), conta: Conta = { ...CONTA, ...(d.conta ?? { parcial: stamps > 0 }) }
@@ -377,28 +387,33 @@ function aplicar(d: any): boolean {
   bossRetryAt = Math.max(CHEFES[chefes]?.em ?? Infinity, served)
   return true
 }
-const ler = (chave: string): any => { try { return JSON.parse(localStorage.getItem(chave) ?? 'null') } catch { return null } }
-export function load() { const som = ler(MUDO); const d = ler(SAVE); if (d && !aplicar(d)) try { localStorage.removeItem(SAVE) } catch {}; if (som !== null) set({ muted: som === 1 }) } // o som vale para o navegador, não para a partida
+export function load() { const som = ler(MUDO, ''); const d = ler(PARTIDA); if (d && !aplicar(d)) apagar(PARTIDA); if (som !== null) set({ muted: som === 1 }) } // o som vale para o navegador, não para a partida
+/** Relê tudo do cofre e volta ao início: ao abrir o jogo e quando a conta troca. */
+export function reabrir() {
+  live.phase = 'charging'; live.charge = 1; live.held = live.guardado = live.semDoc = false; live.pedido = null; live.senha = 0; live.atendido = false
+  ultimoEvento = null; nextEvent = 60; bossRetryAt = BOSS_AT; autoAcc = desdeCarimbo = 0; salvo = ''
+  set({ ...fresh(), started: false, abertura: false, finais: lerFinais() }); load()
+}
 
-/** Salvamentos feitos à mão. Ficam no navegador, separados do automático, e sobrevivem a "Novo jogo". */
+/** Salvamentos feitos à mão. Ficam no cofre (e na conta, se houver), separados do automático, e sobrevivem a "Novo jogo". */
 export const ESPACOS = 3
 export interface Salvo { espaco: number; em: number; served: number; playSeconds: number; melhorias: number }
-const chaveEspaco = (n: number) => `volte-amanha-salvo-${n}`
+export const resumir = (d: any, espaco: number): Salvo | null => d?.levels ? { espaco, em: d.em ?? 0, served: d.served ?? 0, playSeconds: d.playSeconds ?? 0, melhorias: Object.keys(d.levels).length } : null
 /** Um item por espaço; null = vazio. */
 export function listarSalvos(): (Salvo | null)[] {
-  return Array.from({ length: ESPACOS }, (_, i) => { const d = ler(chaveEspaco(i + 1)); return d?.levels ? { espaco: i + 1, em: d.em ?? 0, served: d.served ?? 0, playSeconds: d.playSeconds ?? 0, melhorias: Object.keys(d.levels).length } : null })
+  return Array.from({ length: ESPACOS }, (_, i) => resumir(ler(chaveEspaco(i + 1)), i + 1))
 }
 /** Guarda a partida atual no espaço (por cima do que houver). Devolve false se o navegador recusar. */
 export function salvarEm(espaco: number): boolean {
   if (get().ended || espaco < 1 || espaco > ESPACOS) return false
-  try { localStorage.setItem(chaveEspaco(espaco), JSON.stringify(retrato())); return true } catch { return false }
+  return gravar(chaveEspaco(espaco), retrato())
 }
 /** Troca a partida atual pela do espaço e já entra no jogo. */
 export function carregarDe(espaco: number): boolean {
   const d = ler(chaveEspaco(espaco)); if (!d || !aplicar({ ...d, muted: get().muted })) return false // o som fica como está agora
   actions.start(); save(); return true
 }
-export function apagarSalvo(espaco: number) { try { localStorage.removeItem(chaveEspaco(espaco)) } catch {} }
+export function apagarSalvo(espaco: number) { apagar(chaveEspaco(espaco)) }
 export function fmt(n: number): string {
   if (n < 1000) return String(Math.floor(n))
   const u = ['', ' mil', ' mi', ' bi', ' tri', ' qua', ' qui', ' sex', ' set', ' oct']; let i = Math.min(u.length - 1, Math.floor(Math.log10(n) / 3))

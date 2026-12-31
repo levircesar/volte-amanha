@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import Scene from './scene/Scene.tsx'
 import UI from './ui/UI.tsx'
-import { actions, load, save, tick } from './game/engine.ts'
+import { actions, save, tick } from './game/engine.ts'
 
 export default function App() {
   useEffect(() => {
