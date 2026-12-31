@@ -20,7 +20,7 @@ Metros, Y para cima. Tampo y=0; papel no centro (0,0,0), ~0.5x0.68; mesa x -1.6.
 
 ## Jogo completo (vale sobre o que estiver acima)
 - Objetivo: zerar `TOTAL_QUEUE` (1.000.000) em ~1 h para uma pessoa comum; escolhas mudam o tempo. Não existe mais meta de demo.
-- Carreiras: melhorias com `excl: 'carreira'`; comprar uma bloqueia as outras (`bloqueado`). Decreto: −10 mil a cada 10 s, só depois da 4ª visita do Seu Osvaldo (780 mil atendidos).
+- Carreiras: melhorias com `excl: 'carreira'`; comprar uma bloqueia as outras (`bloqueado`). Decreto: −10 mil a cada 10 s, só depois da 4ª visita do Seu Osvaldo (780 mil atendidos). O preço é fechado na assinatura (`decretoPreco`): `DECRETO_PREMIOS` vezes o prêmio dela, com teto na tabela.
 - Finais: `content/finais.ts`; `state.final` (desta partida) e `state.finais` (vistos, sobrevivem ao recomeço). `ramosCompletos()` diz os ramos no máximo.
 - Salvamento: automático a cada 5 s, a cada compra e ao fechar, em localStorage; `actions.menu()` salva e volta ao hub (`started: false`).
 - Donos nesta etapa: `content/upgrades.ts`, `content/simulate.ts`, constantes de `game/engine.ts` = progressão; `src/ui/**` (menos `ajuda/`) = UI/UX; `src/ui/ajuda/**` e `content/ajuda.ts` = regras; `src/scene/**` e `src/audio/**` = principal.

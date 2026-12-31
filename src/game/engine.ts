@@ -12,6 +12,8 @@ import { PARTIDA, FINAIS_VISTOS, HISTORICO, MAX_CORRIDAS, apagar, chaveEspaco, g
 export const TOTAL_QUEUE = 1_000_000
 /** O Seu Osvaldo volta: em quantos atendidos, com quantas perguntas e quantas carimbadas boas vale o prêmio. O último prêmio banca o Decreto ou o topo de um ramo. */
 export const CHEFES = [{ em: 400, hp: 47, premio: 40 }, { em: 30_000, hp: 150, premio: 80 }, { em: 250_000, hp: 280, premio: 120 }, { em: 780_000, hp: 380, premio: 750 }]
+/** O Decreto custa tantas vezes o prêmio da última visita: o prêmio paga a maior parte, e quem gastou tudo antes ainda alcança. */
+export const DECRETO_PREMIOS = 1.25
 export const BOSS_AT = CHEFES[0]!.em
 export const CHARGE_SECONDS = 1.3
 export const COOLDOWN_SECONDS = 0.4
@@ -84,7 +86,7 @@ export interface State {
   conta: Conta
   started: boolean; coins: number; earned: number; served: number; stamps: number
   combo: number; bestCombo: number; levels: Record<string, number>; stats: Record<Stat, number>
-  doc: Doc; event: ActiveEvent | null; boss: Boss | null; /** segundos até o chefão largar o guichê */ saida: number; /** quantas vezes o chefão foi vencido */ chefes: number
+  /** preço do Decreto, fechado na assinatura (0 = ainda não assinado) */ decretoPreco: number; doc: Doc; event: ActiveEvent | null; boss: Boss | null; /** segundos até o chefão largar o guichê */ saida: number; /** quantas vezes o chefão foi vencido */ chefes: number
   /** Para onde a câmera olha: copa (-1), balcão (0), equipe (1). */
   olhar: -1 | 0 | 1
   /** Carimbadas que restam na tinta e no maço, e quantas ainda pagam dobrado. */
@@ -139,7 +141,7 @@ function makeDoc(luck: number): Doc {
 }
 const fresh = () => ({
   coins: 0, earned: 0, served: 0, stamps: 0, combo: 0, bestCombo: 0, levels: {} as Record<string, number>, stats: { ...BASE_STATS },
-  doc: makeDoc(1), event: null, boss: null, saida: 0, chefes: 0, olhar: 0 as State['olhar'], tinta: BASE_STATS.inkMax, papel: BASE_STATS.paperMax, fresca: 0, treeOpen: false, ended: false, final: null as string | null, playSeconds: 0, conta: { ...CONTA }, dia: 1, hora: ABRE, fechando: false, foco: null as Branch | null, focoDia: 0,
+  doc: makeDoc(1), event: null, boss: null, saida: 0, chefes: 0, olhar: 0 as State['olhar'], tinta: BASE_STATS.inkMax, papel: BASE_STATS.paperMax, fresca: 0, treeOpen: false, ended: false, final: null as string | null, playSeconds: 0, conta: { ...CONTA }, dia: 1, hora: ABRE, fechando: false, foco: null as Branch | null, focoDia: 0, decretoPreco: 0,
 })
 export const useGame = create<State>()(() => ({ ...fresh(), started: false, abertura: false, muted: false, finais: lerFinais() }))
 const get = useGame.getState, set = useGame.setState
@@ -158,9 +160,11 @@ export const FOCO_BASE = 0.45, FOCO_CRESCE = 0.5
 export const parteDoRamo = (b: Branch, levels = get().levels) => UPGRADES.reduce((t, u) => t + (u.branch === b && doRamo(u) ? levels[u.id] ?? 0 : 0), 0) / NIVEIS_RAMO[b]!
 /** Desconto que este ramo tem (se for a especialidade) ou teria (se virasse). */
 export const descontoDoFoco = (b: Branch, levels = get().levels) => FOCO_BASE + FOCO_CRESCE * parteDoRamo(b, levels)
-/** Preço de agora: a especialidade paga menos. Crachá, cargos e Decreto não entram. */
+/** O Decreto acompanha a renda de quem chegou até ele; o preço da tabela é o teto. */
+const precoDoDecreto = (premio: number) => Math.ceil(Math.min(precoCheio(UPGRADES.find(u => u.id === 'decreto')!, 0), premio * DECRETO_PREMIOS))
+/** Preço de agora: a especialidade paga menos. Crachá e cargos não entram; o Decreto tem preço próprio. */
 export const upgradeCost = (u: Upgrade, level = get().levels[u.id] ?? 0, levels = get().levels) =>
-  get().foco === u.branch && doRamo(u) ? Math.max(1, Math.ceil(precoCheio(u, level) * (1 - descontoDoFoco(u.branch, levels)))) : precoCheio(u, level)
+  u.id === 'decreto' && get().decretoPreco ? get().decretoPreco : get().foco === u.branch && doRamo(u) ? Math.max(1, Math.ceil(precoCheio(u, level) * (1 - descontoDoFoco(u.branch, levels)))) : precoCheio(u, level)
 /** No primeiro dia troca à vontade; depois, uma vez por dia. Ramo completo fica: o diploma é para sempre. */
 export const podeTrocarFoco = (s: State = get()) => !s.foco || (!ramosCompletos(s.levels).includes(s.foco) && (s.dia <= 1 || s.dia > s.focoDia))
 /** O Decreto precisa da assinatura do Seu Osvaldo: só abre depois da última visita dele, com a fila já no fim. */
@@ -372,6 +376,7 @@ function poderes(crit: boolean, gain: number) {
 function endBoss(won: boolean) {
   // visita curta não pode render menos: o que a equipe respondeu paga como se fosse carimbado
   const gain = won ? Math.ceil(typicalGain() * (CHEFES[Math.min(get().chefes, CHEFES.length - 1)]!.premio + (get().boss?.equipe ?? 0) * RESPOSTA_PAGA)) : 0
+  if (won && get().chefes === CHEFES.length - 1) set({ decretoPreco: precoDoDecreto(gain) })
   set({ boss: null, saida: SAIDA_CHEFE / get().stats.bossExit, chefes: get().chefes + (won ? 1 : 0) }); bossRetryAt = won ? CHEFES[get().chefes]?.em ?? Infinity : get().served + Math.max(100, Math.min(20_000, Math.round(get().served * 0.3)))
   emit('bossEnd', { won, gain }); gainServed(gain, 0)
 }
@@ -425,7 +430,7 @@ export function tick(rawDt: number) {
   else if (c.saida <= 0 && c.hora >= ULTIMO_MINUTO) actions.startEvent('sexta')
   else if ((nextEvent -= dt) <= 0 && c.hora < SEM_EVENTO) actions.startEvent(sortearEvento())
 }
-function retrato() { const { fechando, dia, hora, foco, focoDia, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, conta } = get(); return { dia: fechando ? dia + 1 : dia, hora: fechando ? ABRE : hora, foco, focoDia, conta, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, em: Date.now() } }
+function retrato() { const { decretoPreco, fechando, dia, hora, foco, focoDia, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, conta } = get(); return { dia: fechando ? dia + 1 : dia, hora: fechando ? ABRE : hora, foco, focoDia, decretoPreco, conta, coins, earned, served, stamps, bestCombo, levels, chefes, muted, playSeconds, em: Date.now() } }
 /** Marca do último automático: parado na pausa, o jogo não regrava a mesma coisa. */
 let salvo = ''
 export function save() {
@@ -450,6 +455,7 @@ function aplicar(d: any): boolean {
   const foco: Branch | null = d.foco in NIVEIS_RAMO ? d.foco : null, focoDia = foco ? d.focoDia ?? 0 : 0
   const stats = computeStats(levels), conta: Conta = { ...CONTA, ...(d.conta ?? { parcial: stamps > 0 }) }
   set({ ...fresh(), conta, coins, earned, served, stamps, bestCombo, levels, muted, playSeconds, dia, hora, foco, focoDia, chefes, stats, tinta: Math.round(stats.inkMax), papel: Math.round(stats.paperMax) })
+  if (chefes >= CHEFES.length) set({ decretoPreco: d.decretoPreco || precoDoDecreto(typicalGain() * CHEFES.at(-1)!.premio) }) // salvo de antes do preço na assinatura
   bossRetryAt = Math.max(CHEFES[chefes]?.em ?? Infinity, served)
   return true
 }

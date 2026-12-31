@@ -10,7 +10,7 @@ export function Estouro() {
 }
 
 function Rodape({ u, nivel, toque, armado, comprar }: { u: Upgrade; nivel: number; toque: boolean; armado: boolean; comprar: (id: string) => void }) {
-  const custo = upgradeCost(u, nivel), cheio = precoCheio(u, nivel)
+  const custo = upgradeCost(u, nivel), cheio = u.id === 'decreto' ? 0 : precoCheio(u, nivel)
   const falta = useGame(s => s.coins >= custo ? '' : fmt(Math.ceil(custo - s.coins)))
   return (
     <div className="arv-rodape">
@@ -62,7 +62,7 @@ export function Detalhe({ ref, u, aberto, levels, toque, golpe, armado, comprar 
             return <div key={s}><dt>{nomeStat(s)}</dt><dd>{max ? a : a === b ? `${a} (no limite)` : <>{a} → <b>{b}</b></>}</dd></div>
           })}</dl>}
         </div>
-        {!aberto ? <div className="arv-rodape arv-falta"><p>🔒 {semAssinatura ? <>Falta a assinatura do <b>Seu Osvaldo</b>, na última visita, aos {fmt(CHEFES.at(-1)!.em)} atendidos.</> : <>Compre antes: <b>{chaves.join(' ou ')}</b></>}</p><small>🥟 {fmt(upgradeCost(u, 0))}</small></div>
+        {!aberto ? <div className="arv-rodape arv-falta"><p>🔒 {semAssinatura ? <>Falta a assinatura do <b>Seu Osvaldo</b>, na última visita, aos {fmt(CHEFES.at(-1)!.em)} atendidos.</> : <>Compre antes: <b>{chaves.join(' ou ')}</b></>}</p><small>{u.id === 'decreto' && !assinado(u) ? 'O preço sai na assinatura' : <>🥟 {fmt(upgradeCost(u, 0))}</>}</small></div>
           : outra ? <div className="arv-rodape"><b className="arv-fim">🔒 Bloqueada nesta partida</b></div> : max ? <div className="arv-rodape"><b className="arv-fim">Nível máximo. Nada mais a declarar.</b></div>
           : <Rodape u={u} nivel={nivel} toque={toque} armado={armado} comprar={comprar} />}
       </>
