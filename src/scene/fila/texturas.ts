@@ -62,9 +62,9 @@ export const texFeixe = () => tela(128, 256, c => {
 })
 
 export const texCeu = () => tela(256, 256, c => {
-  const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#ffcf83'); g.addColorStop(0.55, '#ffe7b8'); g.addColorStop(1, '#f6e3bd')
+  const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#dcdcdc'); g.addColorStop(0.55, '#ffffff'); g.addColorStop(1, '#f2f2f2') // sem cor: quem pinta é a hora (scene/hora.ts)
   c.fillStyle = g; c.fillRect(0, 0, 256, 256)
-  const r = sorteio(4); c.fillStyle = 'rgba(196,148,98,.28)'
+  const r = sorteio(4); c.fillStyle = 'rgba(120,100,92,.3)'
   for (let x = -8; x < 256; x += 20 + r() * 14) { const h = 20 + r() * 50; c.fillRect(x, 175 - h, 18 + r() * 16, 200) }
 })
 
@@ -76,8 +76,15 @@ export const texRelogio = () => tela(256, 256, c => {
     if (i % 5 === 0) c.fillText(String(i / 5), x * 86, y * 86 + 1)
     c.beginPath(); c.arc(x * 112, y * 112, i % 5 ? 1.6 : 4, 0, 7); c.fill()
   }
-  c.font = '700 13px system-ui, sans-serif'; c.fillStyle = '#d8322a'; c.fillText('HORA OFICIAL', 0, 34); c.fillText('(em análise)', 0, 50)
+  c.font = '700 13px system-ui, sans-serif'; c.fillStyle = '#d8322a'; c.fillText('HORA OFICIAL', 0, 34)
 })
+/** Folhinha de parede: o dia, em vermelho às sextas. */
+export function pintarFolhinha(c: CanvasRenderingContext2D, dia: number) {
+  const sexta = dia % 5 === 0
+  c.fillStyle = '#fffaf0'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#d8322a'; c.fillRect(0, 0, 128, 34)
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fffaf0'; c.font = '900 24px system-ui, sans-serif'; c.fillText(sexta ? 'SEXTA' : 'DIA', 64, 18)
+  c.fillStyle = sexta ? '#d8322a' : '#2b2118'; c.font = `900 ${dia > 99 ? 50 : 72}px system-ui, sans-serif`; c.fillText(String(dia), 64, 84)
+}
 
 function linhas(c: CanvasRenderingContext2D, texto: string, larg: number) {
   const out: string[] = []; let l = ''

@@ -201,6 +201,24 @@ const CENAS: Record<string, () => Cena> = {
     voce.raiz.scale.setScalar(0.8); void tela
     return p.fim((t, calmo) => { const pisca = t % 3 < 0.12 || t > 8.7; boca.visible = t < 8.7; olhos.scale.y = pisca ? 0.1 : 1; olhos.position.x = Math.sin(t * 0.7) * 0.08; boca.scale.set(t < 9 && Math.sin(t * 13) > 0 ? 0.6 : 1, 1, 1); pc.position.y = calmo ? 0 : Math.abs(Math.sin(t * 2)) * 0.03; aparece(coroa, t, 4.6); bracos[1]!.rotation.z = t > 4 ? -0.2 : 0; bracos[0]!.rotation.x = -suave(trecho(t, 7, 7.6)) * 1.4; bracos[1]!.rotation.x = -suave(trecho(t, 4, 4.4)) * 2.6; aparece(senha, t, 6.2); voce.cranio.rotation.x = -0.25; voce.bracoD.rotation.x = -0.1 - suave(trecho(t, 6.2, 6.8)) * 1.1 })
   },
+  expediente() {
+    const p = new Palco(), voce = p.pessoa(VOCE, [-0.62, 0, 0.1], 0.75)
+    const mala = p.grupo([-1.15, 0, 0.35]); p.por(new Montador().add(caixa(0.46, 0.34, 0.16, 0.04), '#7d4a27', [0, 0.19, 0]).add(toro(0.08, 0.018, PI, 16), ESC, [0, 0.36, 0]), mala)
+    const poste = p.grupo([0.55, 0, -0.1]); poste.rotation.y = -0.2
+    p.por(new Montador().add(caixa(0.7, 0.08, 0.5, 0.02), ESC, [0, 0.04, 0]).add(cilindro(0.07, 0.07, 0.85, 14), ACO, [0, 0.45, 0]).add(caixa(0.95, 0.95, 0.4, 0.08), '#7d9aa0', [0, 1.3, 0]).add(caixa(0.3, 0.06, 0.1, 0.02), ESC, [0.2, 0.93, 0.2]).add(cilindro(0.27, 0.27, 0.05, 32).rotateX(PI / 2), CREME, [0, 1.5, 0.2]).add(caixa(0.022, 0.2, 0.012), ESC, [0, 1.58, 0.235]).add(caixa(0.022, 0.14, 0.012), ESC, [0.035, 1.445, 0.235], [0, 0, 0.52]), poste)
+    poste.add(placaMesh({ t: 'PONTO', w: 0.5, h: 0.15, p: [0, 1.87, 0.06], fundo: OURO }))
+    const leitor = [[0.35, 1.6, 0.6], [1.9, 0.2, 0.15]].map(c => p.luz(caixa(0.2, 0.2, 0.01).translate(-0.24, 1.05, 0.21), c as [number, number, number], 1, poste))
+    const cartoes = Array.from({ length: 9 }, (_, i) => { const o = p.por(new Montador().add(caixa(0.2, 0.3, 0.008), i % 3 ? CREME : OURO).add(caixa(0.13, 0.022, 0.01), VERM, [0, 0.07, 0.002]), p.objeto, false); o.userData.f = i; return o })
+    const nega = p.grupo([0.55, 1.98, 0.2]); nega.add(placaMesh({ t: 'DIGITAL NÃO|RECONHECIDA', w: 1.25, h: 0.42, p: [0, 0, 0], fundo: VERM, cor: CREME }))
+    const falta = p.grupo([-0.75, 2.05, 0.1]); falta.add(placaMesh({ t: 'FALTAS:|4.015 DIAS', w: 0.95, h: 0.42, p: [0, 0, 0] }))
+    return p.fim((t, calmo) => {
+      const poe = suave(trecho(t, 3.4, 3.9)) * (1 - suave(trecho(t, 8.7, 9.2))), nao = t > 5.6
+      voce.bracoD.rotation.x = -1.45 * poe; voce.bracoD.rotation.z = 0.15 * poe; voce.cranio.rotation.x = suave(trecho(t, 8.7, 9.3)) * 0.45; voce.cranio.rotation.z = nao && t < 8.6 ? 0.16 : 0
+      leitor[0]!.visible = !nao; leitor[1]!.visible = nao; poste.rotation.z = nao && t < 6.3 && !calmo ? Math.sin(t * 45) * 0.018 : 0
+      aparece(nega, t, 5.7); aparece(falta, t, 8.5)
+      cartoes.forEach(o => { const f = o.userData.f as number, k = suave(trecho(t, 6.2 + f * 0.2, 7 + f * 0.2)); o.visible = k > 0; o.position.set(0.75 + Math.sin(f * 2.4) * 0.5 * k, 0.93 * (1 - k * k) + 0.012 + f * 0.004, 0.15 + k * (0.45 + Math.cos(f * 2.4) * 0.22)); o.rotation.set(-PI / 2 * k, 0, f * 1.3 * k) })
+    })
+  },
   caramelo() {
     const p = new Palco(), c = cachorro(p, true)
     p.por(new Montador().add(caixa(1.05, 0.7, 0.8, 0.05), MAD, [0, 0.35, 0]).add(caixa(1.2, 0.07, 0.95, 0.03), '#7d4a27', [0, 0.72, 0]).add(cilindro(0.02, 0.02, 0.22, 8), ACO, [0.36, 0.86, 0.36], [0.25, 0, 0]).add(esfera(0.055), ESC, [0.36, 0.98, 0.39]))

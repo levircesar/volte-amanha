@@ -1,5 +1,5 @@
 import type { Effect, Poder, Stat, Upgrade } from '../../game/types.ts'
-import { SAIDA_CHEFE, BASE_STATS, CHARGE_SECONDS, COOLDOWN_SECONDS, PODERES, RECARGA_SECONDS, computeStats, levaPoder, porClique } from '../../game/engine.ts'
+import { DIAS_DE_CASA, SAIDA_CHEFE, BASE_STATS, CHARGE_SECONDS, COOLDOWN_SECONDS, PODERES, RECARGA_SECONDS, computeStats, levaPoder, porClique } from '../../game/engine.ts'
 
 const num = (n: number, casas = 1) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas })
 const sinal = (n: number, casas = 1) => (n < 0 ? '−' : '+') + num(Math.abs(n), casas)
@@ -37,7 +37,11 @@ const INFO: Record<Stat, Info> = {
   bossQuestions: { nome: 'Perguntas do Seu Osvaldo', de: 'de perguntas do Seu Osvaldo', em: 'nas perguntas do Seu Osvaldo', valor: v => pct(v).replace('+', '') },
   bossExit: { nome: 'Despedida do Seu Osvaldo', de: 'de pressa para o Seu Osvaldo ir embora', em: 'na pressa do Seu Osvaldo para ir embora', valor: v => num(SAIDA_CHEFE / v, 1) + ' s' },
   bossHelp: { nome: 'Respostas da equipe', de: 'de respostas da equipe', em: 'nas respostas da equipe', soma: v => `A equipe responde ${num(v * 100)}% das perguntas dele por segundo`, valor: v => num(v * 100) + '%/s' },
-  frenzyTime: { nome: 'Sexta 16h59', de: 'de duração da Sexta 16h59', em: 'na duração da Sexta 16h59', soma: v => `${sinal(v)} s de Sexta 16h59`, valor: v => num(v) + ' s' },
+  frenzyTime: { nome: '16h59', de: 'de duração das 16h59', em: 'na duração das 16h59', soma: v => `${sinal(v)} s de 16h59 no fim de cada dia`, valor: v => num(v) + ' s' },
+  dayPay: { nome: 'Prêmio do dia', de: 'de prêmio por dia fechado', em: 'no prêmio por dia fechado', valor: v => '×' + num(v, 2) },
+  morning: { nome: 'Ganho da manhã', de: 'de ganho das 8h às 12h', em: 'no ganho das 8h às 12h', soma: v => `${pct(v)} de ganho das 8h às 12h`, valor: v => pct(v) },
+  lunch: { nome: 'Ganho no almoço', de: 'de ganho das 12h às 13h', em: 'no ganho das 12h às 13h', soma: v => `${pct(v)} de ganho das 12h às 13h`, valor: v => pct(v) },
+  seniority: { nome: 'Tempo de casa', de: 'de ganho por dia de casa', em: 'no ganho por dia de casa', soma: v => `${pct(v)} de ganho por dia de casa, até o dia ${DIAS_DE_CASA}`, valor: v => pct(v) + ' por dia' },
   eventRate: { nome: 'Frequência de eventos', de: 'de frequência de eventos', em: 'na frequência de eventos', valor: v => '×' + num(v, 2) },
 }
 

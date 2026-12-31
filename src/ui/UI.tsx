@@ -5,6 +5,7 @@ import Hud from './Hud.tsx'
 import Avisos from './Avisos.tsx'
 import Flutuantes from './Flutuantes.tsx'
 import Abertura from './Abertura.tsx'
+import Fechamento from './Fechamento.tsx'
 import Fim from './Fim.tsx'
 import Pausa from './Pausa.tsx'
 import Arvore from './arvore/index.tsx'
@@ -24,6 +25,7 @@ export default function UI() {
   const arvore = useGame(s => s.treeOpen)
   const fim = useGame(s => s.ended)
   const abertura = useGame(s => s.abertura)
+  const fechando = useGame(s => s.fechando)
   const pausa = usePausa(s => s.aberta) && arvore && started
   useEffect(() => {
     // defaultPrevented: o mesmo Esc que fechou a árvore ou a pausa não abre outra coisa
@@ -42,6 +44,7 @@ export default function UI() {
       <Avisos />
       <Dicas />
     </div>}
+    {started && !fim && fechando && <Fechamento />}
     {started && !fim && !abertura && <Arvore />}
     {started && abertura && <Abertura />}
     {pausa && <Pausa />}

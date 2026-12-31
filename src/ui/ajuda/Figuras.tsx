@@ -34,7 +34,7 @@ export default function Figura({ id }: { id: PaginaId }) {
     {id === 'insumos' && <><Medidor icone="🖋️" nome="Tinta" max={BASE_STATS.inkMax} cor="#d8322a" /><Medidor icone="📄" nome="Papel" max={BASE_STATS.paperMax} cor="#24469c" /></>}
     {id === 'equipe' && <div className="aj-fluxo"><span>👆<small>você</small></span><b>→</b><span>👥<small>equipe</small></span><b>+</b><span>⚡<small>poderes</small></span><b>→</b><span>🚶<small>fila anda</small></span></div>}
     {id === 'melhorias' && <div className="aj-carreiras">{serie(N_CARREIRAS).map(i => <span key={i} className={i ? 'fora' : ''}>{i ? '🔒' : '👑'}<small>{i ? 'fechada' : 'escolhida'}</small></span>)}</div>}
-    {id === 'eventos' && <div className="aj-relogio"><small>sexta</small><b>16:59</b></div>}
+    {id === 'eventos' && <div className="aj-relogio"><small>todo dia</small><b>16:59</b></div>}
     {id === 'salvar' && <div className="aj-pasta"><b>Arquivado</b></div>}
   </div>
 }

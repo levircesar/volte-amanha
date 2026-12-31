@@ -7,8 +7,9 @@ const parte = (n: number, t: number) => t > 0 ? Math.round(n / t * 100) : 0
 /** Os números da partida. Aparece no fim, depois da cena, e na pausa. */
 export function Relatorio() {
   // foto do momento: na pausa e no fim o jogo está parado
-  const { conta: c, served, stamps, bestCombo, earned, playSeconds, levels, chefes } = useGame.getState()
+  const { conta: c, served, stamps, bestCombo, earned, playSeconds, levels, chefes, dia } = useGame.getState()
   const linhas: [string, string][] = [
+    ['Dias de expediente', inteiro(dia)],
     ['Tempo de serviço', duracao(playSeconds)],
     ['Senhas chamadas', inteiro(served)],
     ['Cliques', inteiro(c.cliques)],

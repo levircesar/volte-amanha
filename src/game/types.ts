@@ -1,6 +1,6 @@
 export type Quality = 'falhou' | 'ok' | 'perfeito' | 'torto'
 export type Rarity = 'comum' | 'urgente' | 'raro' | 'dourado' | 'amaldicoado'
-export type Branch = 'fila' | 'dinheiro' | 'braco' | 'papel' | 'tinta' | 'equipe' | 'jeitinho' | 'cafe' | 'sistema'
+export type Branch = 'fila' | 'dinheiro' | 'braco' | 'papel' | 'tinta' | 'equipe' | 'jeitinho' | 'cafe' | 'sistema' | 'expediente'
 
 /** Stats: valor final = (base + soma dos add) * produto dos mul. Bases em BASE_STATS (engine.ts). */
 export type Stat =
@@ -17,7 +17,7 @@ export type Stat =
   | 'autoRate'       // 0 = pessoas/segundo atendidas pela equipe, só enquanto o jogador carimba
   | 'luck'           // 1 = multiplica chance de documentos não comuns
   | 'ricochet'       // 0 = quantos papéis extras o carimbo atinge (cada um: 50% do ganho e pessoas)
-  | 'frenzyTime'     // 12 = segundos da Sexta 16h59
+  | 'frenzyTime'     // 12 = segundos que as 16h59 duram, no fim de todo dia
   | 'eventRate'      // 1 = frequência de eventos
   | 'queuePower'     // 1 = força dos poderes que esvaziam a fila
   | 'inkMax'         // 12 = carimbadas por molhada
@@ -29,6 +29,10 @@ export type Stat =
   | 'bossQuestions'  // 1 = quantas perguntas o Seu Osvaldo traz (0.5 = metade)
   | 'bossExit'       // 1 = pressa dele para largar o guichê (2 = sai na metade do tempo)
   | 'bossHelp'       // 0 = parte das perguntas que a equipe responde sozinha, por segundo
+  | 'dayPay'         // 1 = prêmio por dia fechado (PREMIO_DIA carimbadas típicas)
+  | 'morning'        // 0 = ganho a mais das 8h às 12h (0.1 = +10%)
+  | 'lunch'          // 0 = ganho a mais das 12h às 13h
+  | 'seniority'      // 0 = ganho a mais por dia de casa, até DIAS_DE_CASA
 
 export interface Effect { stat: Stat; op: 'add' | 'mul'; value: number } // aplicado por nível (mul: value^nível)
 export interface Upgrade {
@@ -74,6 +78,8 @@ export interface GameEvents {
   bossHit: { damage: number; hp: number; question: string; /** quem respondeu foi a equipe */ ajuda?: boolean }
   bossEnd: { won: boolean; gain: number }
   milestone: { served: number; text: string }
+  fimDia: { dia: number; gain: number }  // deu 17h: o expediente fechou
+  diaNovo: number                        // amanheceu o dia n
   demoEnd: undefined
   carimboFinal: undefined                // o “VOLTE AMANHÃ” bateu na tela
   abertura: number                       // entrou a legenda n do prólogo

@@ -2,11 +2,13 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { CSSProperties, FocusEvent, MouseEvent, PointerEvent as PE } from 'react'
 import type { Branch } from '../../game/types.ts'
 import { actions, bloqueado, computeStats, fmt, porClique, upgradeCost, useGame } from '../../game/engine.ts'
+import { melhorCompra } from '../../game/dica.ts'
 import { on } from '../../game/bus.ts'
 import { ORDEM, PASSO_RAMO, centroRamo } from '../../content/upgrades.ts'
 import { CELULA_X, CELULA_Y, FAIXAS, POR_ID, RAMOS, SELO_Y, meio, nodoInicial, pos, poucoMovimento, progressoRamo, visiveis } from './base.ts'
 import type { Levels, Visivel } from './base.ts'
 import { Carimbo, Colunas } from './Selo.tsx'
+import { Especialidade, FraseEspecialidade } from './Especialidade.tsx'
 import { No } from './No.tsx'
 import { Detalhe, Estouro } from './Detalhe.tsx'
 import { cliqueCom, gente, viaFila } from './formato.ts'
@@ -15,16 +17,17 @@ type Via = 'mouse' | 'toque' | 'foco'
 interface Selecao { id: string; via: Via }
 const entre = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const FOLGA = 16
-/** O quadro parado, em px do mundo: a largura de todas as colunas, o alto (Crachá) e o fim da coluna mais funda. */
-const LARGURA = CELULA_X * (PASSO_RAMO * (ORDEM.length - 1) + 2.08), ALTO = -96, FUNDO = Math.max(...FAIXAS.map(f => f.y1)) + 60
+/** O quadro parado, em px do mundo: a largura de todas as colunas, quanto dela fica à esquerda da Fila, o alto (Crachá) e o fim da coluna mais funda. */
+const LARGURA = CELULA_X * (PASSO_RAMO * (ORDEM.length - 1) + 2.08), ESQUERDA = CELULA_X * (PASSO_RAMO * ORDEM.indexOf('fila') + 1.04), ALTO = -96, FUNDO = Math.max(...FAIXAS.map(f => f.y1)) + 60
 const MARGEM = 14, RODAPE = 60
 interface Tela { w: number; h: number; z: number }
 /** Tela larga: todas as colunas lado a lado. Estreita: uma coluna por vez, e as outras ficam ao lado. */
 const caber = (w: number, h: number): Tela => ({ w, h, z: w >= 900 ? Math.max(0.42, Math.min(0.9, (w - MARGEM * 2) / LARGURA)) : entre(w / (CELULA_X * 2.35), 0.5, 0.85) })
 
+/** O mesmo cartão do jogo (`Vales` em Hud.tsx), no mesmo canto: o olho não precisa procurar. */
 function Saldo() {
   const t = useGame(s => fmt(s.coins))
-  return <div className="arv-saldo" role="img" aria-label={`Saldo: ${t} vales-coxinha`}><span>🥟</span><b>{t}</b></div>
+  return <div className="papel vales arv-saldo" role="img" aria-label={`Saldo: ${t} vales-coxinha`}><div className="vales-valor"><span>🥟</span><strong>{t}</strong></div><small>vales-coxinha</small></div>
 }
 
 const Fios = memo(function Fios({ vis, levels }: { vis: Visivel[]; levels: Levels }) {
@@ -40,7 +43,9 @@ const Fios = memo(function Fios({ vis, levels }: { vis: Visivel[]; levels: Level
 })
 
 export function Quadro() {
-  const levels = useGame(s => s.levels)
+  const levels = useGame(s => s.levels), foco = useGame(s => s.foco)
+  // com o quadro aberto o saldo só muda ao comprar, então a conta é rara
+  const moedas = useGame(s => s.coins), dica = useMemo(() => foco ? melhorCompra(useGame.getState()) : null, [levels, foco, moedas])
   const vis = useMemo(() => visiveis(levels), [levels])
   const naFila = useMemo(() => new Map(vis.map(({ u }) => { const via = viaFila(u), [a, b] = via === 'clique' ? cliqueCom(u, levels) : [0, 0]; return [u.id, { via, soma: b > a ? gente(b - a) : '' }] })), [vis, levels])
   const [selBruta, setSel] = useState<Selecao | null>(null)
@@ -66,7 +71,7 @@ export function Quadro() {
   /** Onde a ficha está na tela, já contando a rolagem. */
   const retangulo = (id: string) => {
     const u = POR_ID.get(id)!, p = pos(u), m = meio(u), { z } = telaRef.current, el = vp.current!
-    const x = MARGEM + LARGURA / 2 * z - el.scrollLeft, y = med.current.topo - ALTO * z - el.scrollTop
+    const x = MARGEM + ESQUERDA * z - el.scrollLeft, y = med.current.topo - ALTO * z - el.scrollTop
     return { x0: (p.x - m.w) * z + x, x1: (p.x + m.w) * z + x, y0: (p.y - m.h) * z + y, y1: (p.y + m.h) * z + y }
   }
   const posicionar = useCallback(() => {
@@ -97,7 +102,7 @@ export function Quadro() {
   /** Rola até o ramo; a ficha pedida fica no terço de cima, e no começo do ramo a placa aparece inteira. */
   const mostrar = (b: Branch, y: number, imediato = false) => {
     const { w, h, z } = telaRef.current
-    rolar(MARGEM + (LARGURA / 2 + centroRamo(b) * CELULA_X) * z - w / 2, y <= 3 ? (w < 900 && !imediato ? (CELULA_Y * 0.62 - ALTO) * z : 0) : (y * CELULA_Y - ALTO) * z - h * 0.4, imediato)
+    rolar(MARGEM + (ESQUERDA + centroRamo(b) * CELULA_X) * z - w / 2, y <= 3 ? (w < 900 && !imediato ? (CELULA_Y * 0.62 - ALTO) * z : 0) : (y * CELULA_Y - ALTO) * z - h * 0.4, imediato)
   }
 
   // Tamanho da tela. Parada: quem anda é a rolagem do navegador.
@@ -213,32 +218,34 @@ export function Quadro() {
   const alvoGolpe = golpe ? POR_ID.get(golpe.id) : undefined
 
   return (
-    <div ref={raiz} className="arv-raiz" role="dialog" aria-modal="true" aria-labelledby="arv-titulo" tabIndex={-1}>
+    <div ref={raiz} className={'arv-raiz' + (foco ? ' arv-com-foco' : '')} role="dialog" aria-modal="true" aria-labelledby="arv-titulo" tabIndex={-1}>
       <header ref={topo} className="arv-topo">
+        <Saldo />
         <h2 id="arv-titulo">Plano de Carreira</h2>
         <nav className="arv-legenda" aria-label="Ramos da árvore">{ORDEM.map(b => {
           const { feitas, total, completo } = progressoRamo(b, levels)
-          return <button type="button" key={b} className={completo ? 'arv-completo' : ''} style={{ '--ramo': RAMOS[b].cor } as CSSProperties}
+          return <button type="button" key={b} className={completo ? 'arv-completo' : foco === b ? 'arv-meu' : ''} style={{ '--ramo': RAMOS[b].cor } as CSSProperties}
             title={completo ? 'Ramo completo: vale um final' : 'Melhorias no máximo. Completar o ramo muda o final'} aria-label={`Ir para o ramo ${RAMOS[b].nome}: ${feitas} de ${total} melhorias no máximo${completo ? ', completo' : ''}`} onClick={() => irRamo(b)}>
-            <span aria-hidden="true">{completo ? '✔' : RAMOS[b].icone}</span><span className="arv-ramo-nome">{RAMOS[b].nome}</span><b>{feitas}/{total}</b>
+            <span aria-hidden="true">{completo ? '✔' : foco === b ? '🎓' : RAMOS[b].icone}</span><span className="arv-ramo-nome">{RAMOS[b].nome}</span><b>{feitas}/{total}</b>
             <i className="arv-ramo-barra" aria-hidden="true"><i style={{ transform: `scaleX(${feitas / total})` }} /></i>
           </button>
         })}</nav>
-        <Saldo />
         <button type="button" className="arv-fechar" aria-label="Fechar a árvore (Esc)" onClick={() => actions.setTree(false)}>✕</button>
       </header>
       <div ref={vp} className="arv-vista" onPointerDown={e => { ponteiro.current = e.pointerType }} onClick={cliqueFora} onScroll={posicionar}>
         <div className="arv-palco" style={{ width: LARGURA * tela.z + MARGEM * 2, height: (FUNDO - ALTO) * tela.z + RODAPE }}>
-        <div className="arv-camada" style={{ transform: `translate(${MARGEM + LARGURA / 2 * tela.z}px, ${-ALTO * tela.z}px) scale(${tela.z})` }}>
+        <div className="arv-camada" style={{ transform: `translate(${MARGEM + ESQUERDA * tela.z}px, ${-ALTO * tela.z}px) scale(${tela.z})` }}>
           <Colunas levels={levels} clique={clique} />
           <Fios vis={vis} levels={levels} />
-          {vis.map(({ u, aberto }) => <No key={u.id} u={u} aberto={aberto} nivel={levels[u.id] ?? 0} descrito={sel?.id === u.id} via={naFila.get(u.id)!.via} soma={naFila.get(u.id)!.soma}
+          <Especialidade levels={levels} />
+          {vis.map(({ u, aberto }) => <No key={u.id} u={u} aberto={aberto} nivel={levels[u.id] ?? 0} descrito={sel?.id === u.id} via={naFila.get(u.id)!.via} soma={naFila.get(u.id)!.soma} dica={dica?.id === u.id}
             aoClicar={aoClicar} aoEntrar={aoEntrar} aoSair={aoSair} aoFocar={aoFocar} aoDesfocar={aoDesfocar} />)}
           {golpe && alvoGolpe && <span key={'golpe' + golpe.n} className="arv-golpe-no" style={{ left: pos(alvoGolpe).x, top: pos(alvoGolpe).y + SELO_Y, '--ramo': RAMOS[alvoGolpe.branch].cor } as CSSProperties}><Estouro /><Carimbo /></span>}
         </div>
         </div>
       </div>
-      <p className="arv-regra">O ramo mais à frente dos outros fica <b>mais barato</b>. Um ramo inteiro no <b>máximo</b> muda o final.</p>
+      <FraseEspecialidade levels={levels} />
+      {dica && !(sel && sel.via === 'toque') && <button type="button" className="arv-atalho" onClick={() => setSel({ id: dica.id, via: 'toque' })}>💡 {moedas >= upgradeCost(dica) ? 'Melhor compra' : 'Junte para'}: <b>{dica.name}</b> <small>({RAMOS[dica.branch].nome})</small></button>}
       {atual && sel && <Detalhe key={sel.id} ref={cartao} u={atual.u} aberto={atual.aberto} levels={levels} toque={sel.via === 'toque'} golpe={golpe?.id === sel.id ? golpe.n : 0} armado={armado === sel.id} comprar={comprar} />}
       <p className="arv-so-leitor" role="status">{aviso}</p>
     </div>

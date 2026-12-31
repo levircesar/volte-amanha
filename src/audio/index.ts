@@ -19,5 +19,5 @@ export function initAudio(): void {
   on('buy', sfx.buy); on('denied', sfx.denied); on('ui', sfx.ui)
   on('eventStart', sfx.eventStart); on('eventEnd', sfx.eventEnd); on('systemHit', sfx.systemHit); on('eventHit', sfx.eventHit); on('carimboFinal', sfx.carimboFinal)
   on('bossStart', sfx.bossStart); on('bossHit', sfx.bossHit); on('bossEnd', sfx.bossEnd)
-  on('milestone', sfx.milestone); on('demoEnd', sfx.demoEnd); on('abertura', sfx.abertura)
+  on('milestone', sfx.milestone); on('demoEnd', sfx.demoEnd); on('fimDia', sfx.fimDia); on('diaNovo', sfx.diaNovo); on('abertura', sfx.abertura)
 }

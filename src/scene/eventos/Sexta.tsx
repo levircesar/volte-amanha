@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry, PointLight, Shape, ShapeGeometry, SphereGeometry, TubeGeometry, Vector3 } from 'three'
 import type { Camera } from 'three'
-import { useGame } from '../../game/engine.ts'
+import { ehSexta, useGame } from '../../game/engine.ts'
 import { acordar, amortece, aquecer, fundir, materialToon, menosMovimento, passaDoPonto, tubo } from './util.ts'
 
 const CONFETES = 240, POR_CORDA = 27, LARGURA = 7.8, TOPO = 1.7, CHAO = -1.1, Z = -3
@@ -67,7 +67,7 @@ export default function Sexta() {
   useFrame(({ camera }, delta) => {
     const g = fora.current, v = varal.current, b = globo.current, fl = flags.current, pa = papeis.current
     if (!g || !v || !b || !fl || !pa) return
-    const s = st.current, dt = Math.min(delta, 0.05), calmo = menosMovimento(), festa = useGame.getState().event?.kind === 'sexta'
+    const s = st.current, dt = Math.min(delta, 0.05), calmo = menosMovimento(), e = useGame.getState(), festa = e.event?.kind === 'sexta' && ehSexta(e.dia) // a festa é só na sexta de verdade
     if (festa && !s.ativo) {
       acordar(g, quadros)
       if (s.resta <= 0) { s.desce = 0; s.alto = Math.min(1.9, topoVisivel(camera, Z) - 0.14) }

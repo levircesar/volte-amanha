@@ -32,9 +32,11 @@ Metros, Y para cima. Tampo y=0; papel no centro (0,0,0), ~0.5x0.68; mesa x -1.6.
 - O anel do tempo (`Ring.tsx`) nunca some atrás de papel: `FRENTE` puxa a profundidade dele acima do leque. Folha nova na mesa tem de ficar abaixo disso.
 - Eventos de clicar: `EVENTOS` (engine) tem tempo, cliques e prêmio. Todo clique passa por `actions.hitEvent()`; a cena reage a `eventHit`. Nunca o mesmo duas vezes seguidas; com tinta, papel e carimbo automáticos eles vêm mais (`PRESSA_AUTO`).
 - Finais: a última frase arma a piada e o carimbo “Volte amanhã” no meio da tela remata, com `motivo` embaixo. Todo final novo precisa dos dois.
-- Árvore: 9 colunas independentes (`ORDEM` em `content/upgrades.ts`); a linha cresce para baixo. Cada número que decide a escolha só existe no seu ramo (`DONO` em `simulate.ts`): Fila = gente por carimbada, Dinheiro = coxinhas, Braço = velocidade, Papel = tamanho, recarga e prêmio do maço, Tinta = bônus do verde e tinta, Equipe = quem atende junto (Caio e Dona Cida sobem de cargo) e a ajuda contra o Seu Osvaldo (`bossQuestions`, `bossExit`, `bossHelp`), Jeitinho = crítico e sorte, Café = combo, Sistema = poderes e eventos. Só os cargos (excl) misturam.
+- Árvore: 10 colunas independentes (`ORDEM` em `content/upgrades.ts`); a linha cresce para baixo. Cada número que decide a escolha só existe no seu ramo (`DONO` em `simulate.ts`): Fila = gente por carimbada, Dinheiro = coxinhas, Braço = velocidade, Papel = tamanho, recarga e prêmio do maço, Tinta = bônus do verde e tinta, Equipe = quem atende junto (Caio e Dona Cida sobem de cargo) e a ajuda contra o Seu Osvaldo (`bossQuestions`, `bossExit`, `bossHelp`), Jeitinho = crítico e sorte, Café = combo, Sistema = poderes e eventos. Só os cargos (excl) misturam.
 - Ritmo: aos 30 min a árvore deve estar por volta de metade (robô `pessoa`) a dois terços (`misto`), e encher perto do fim. Preços em `RITMO`.
-- Especialidade: `especialidade()` (engine) dá desconto na linha mais avançada, conforme a distância para a segunda (`ESPECIALISTA`). Quem sobe tudo junto quase não ganha. O robô `fiel` segue uma linha só e precisa completá-la antes do fim. Sistema, Café e Papel não podem ter o final todo no preço do topo.
+- Especialidade: a pessoa escolhe (`state.foco`). A primeira melhoria depois do Crachá escolhe sozinha; o botão no topo da coluna troca (`actions.especializar`), à vontade no dia 1 e depois uma vez por dia. Desconto de `FOCO_BASE` até `FOCO_BASE + FOCO_CRESCE` conforme o ramo enche; os outros ramos não interferem. Ramo completo não troca mais, e o final dele passa na frente se ainda não foi visto.
+- Dica (`game/dica.ts`, `melhorCompra`): o 💡 no quadro e no botão Melhorias. Pesa coxinha e fila andando contra preço e espera; só aparece com especialidade escolhida e nunca aponta Cargo.
+- Simulador: `lento` imita o ritmo do dono do jogo (partida real: 46 níveis aos 26 min); `dono` compra o mais barato e insiste na linha; `dica` faz o mesmo seguindo o 💡. Preço novo tem de servir para eles também.
 - Ritmo: a referência é o robô `pessoa` do `simulate.ts`, calibrado por uma partida real (10 mil atendidos aos 17 min nos preços antigos). Os outros robôs jogam mais rápido.
 
 ## Conta e salvamento (src/conta)
@@ -44,3 +46,11 @@ Metros, Y para cima. Tampo y=0; papel no centro (0,0,0), ~0.5x0.68; mesa x -1.6.
 - O automático tem `rev`. Se a conta andou em outro aparelho, a pessoa escolhe no hub (`Conflito.tsx`); nunca no meio da partida. Gavetas: vale a última gravação.
 - Ao entrar, o que foi jogado como anônimo vai para a conta. O que não couber continua no navegador.
 - `VITE_API_URL` troca o servidor. Padrão: `http://localhost:3001` em dev e `https://automator.rivelsec.com` no build. A origem do jogo precisa estar em `GAME_ORIGINS` no Automator.
+
+## Expediente (dias)
+- O dia vai de `ABRE` a `ULTIMO_MINUTO` em `DIA_SEGUNDOS` de jogo; `state.dia` e `state.hora`. O relógio para na árvore, na pausa, no prólogo, com a fila travada e nas 16h59. Evento novo não começa no fim da tarde.
+- Às 16h59 começa o evento `sexta` (nome antigo; hoje é o fim de todo dia), que não é mais sorteado. Bandeirinhas e globo só quando `ehSexta(dia)`.
+- Depois dele, `fechando`: o jogo espera `duracaoFecho(dia)`, paga `PREMIO_DIA × dayPay` e amanhece. Clique novo pula depois de `TRAVA_FECHO`; segurar não pula. Nada se perde na virada, e não há decisão ali. O carimbo do dia é azul e pequeno: o vermelho gigante é só do final.
+- Luz: `scene/hora.ts` tem a tabela por hora e o objeto `luz`, que sala e lâmpadas leem. Nada de textura repintada por quadro nem luz nova com sombra.
+- `content/expediente.ts`: despedidas, manhãs e as três classes por dias. O ramo escolhe o final; os dias, a abertura, o “Dia N” do carimbo e a classe. `conta.dias` guarda isso no histórico e o álbum mostra os selos.
+- Ramo Expediente é dono de `dayPay`, `morning`, `lunch` e `seniority`. A coluna Fila é o zero do quadro (`centroRamo`), então a árvore é mais larga à direita.
