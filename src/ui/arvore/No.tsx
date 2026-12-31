@@ -18,7 +18,7 @@ interface Props {
 const PASSOS = 20
 
 export const No = memo(function No({ u, aberto, nivel, descrito, via, soma, aoClicar, aoEntrar, aoSair, aoFocar, aoDesfocar }: Props) {
-  const max = nivel >= u.max, custo = upgradeCost(u, nivel)
+  const max = nivel >= u.max, custo = useGame(s => upgradeCost(u, nivel, s.levels)) // o desconto da linha muda com qualquer compra
   // Quantizado: a ficha só renderiza de novo quando a barra anda 5%.
   const passo = useGame(s => !aberto || max ? 0 : s.coins >= custo ? PASSOS : Math.min(PASSOS - 1, Math.floor(s.coins / custo * PASSOS)))
   const preso = useGame(s => aberto && bloqueado(u, s.levels)), unica = !!u.excl && aberto && !max && !preso

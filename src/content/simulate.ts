@@ -74,7 +74,8 @@ const SKILLS: Skill[] = [
   { name: 'paciente', perfeito: 1, cps: 4, event: 1, think: 3, ativo: 0.97 },
   { name: 'segurador', perfeito: 0.6, cps: 5, event: 0.5, think: 3, ativo: 1 }, // não solta o botão nunca
 ]
-type Strategy = 'barato' | 'valor'
+/** `fiel` segue uma linha só desde o começo; o resto é compra de `valor`. */
+type Strategy = 'barato' | 'valor' | 'fiel'
 const DT = 1 / 60, LIMIT = 150 * 60
 
 function income(st: Record<Stat, number>, k: Skill) {
@@ -106,11 +107,16 @@ function choose(strategy: Strategy, k: Skill, jaPaga = false): Upgrade | undefin
   if (foco && !perseguindo && s.levels.decreto) return // conseguiu o ramo e o Decreto: agora é só carimbar até o fim
   const decreto = open.find(u => u.id === 'decreto')
   if (decreto && !perseguindo && upgradeCost(decreto) <= now * k.ativo * JUNTA + s.coins) return decreto // −10 mil por clique: ninguém deixa passar
+  const fiel = strategy === 'fiel'
+  if (fiel && perseguindo) { // junta para a próxima da linha dele; só olha as outras quando ela ainda está longe
+    const dele = open.filter(u => u.branch === foco && u.id !== 'decreto').sort((a, b) => upgradeCost(a) - upgradeCost(b))[0]
+    if (dele && upgradeCost(dele) - s.coins <= now * k.ativo * 120) return dele
+  }
   /** Se há outra coisa para comprar logo, ninguém espera mais de dois minutos por um botão só. */
   const espera = (c: number) => (c - s.coins) / (now * k.ativo) > 120 ? 6 : 1
   const score = (u: Upgrade) => {
     const c = upgradeCost(u) * espera(upgradeCost(u)); if (u.id === 'decreto') return Infinity
-    if (perseguindo && minuto >= MEIO && u.branch === foco) return c
+    if (perseguindo && (fiel || minuto >= MEIO) && u.branch === foco) return c
     if (strategy === 'barato') return c * (perseguindo ? 4 : 1)
     const lv = { ...s.levels, [u.id]: (s.levels[u.id] ?? 0) + 1 }, st = computeStats(lv)
     const melhora = Math.max(income(st, k) / now, 1 + (vazao(st, lv, k) / v0 - 1) * 0.7) - 1 // coxinha ou fila andando: o jogador gosta dos dois
@@ -187,10 +193,11 @@ function relatar(nome: string, strategy: Strategy, ramo: string) {
   const porCarreira = CARREIRAS.map(n => `${n} ${mmss(fimDe(runs, n))}`).join(', ')
   console.log(`\n${tag}: 1ª compra ${N(r => r.first)} | até 5min ${N(r => r.early, '')} compras | intervalo máx. até 5min ${N(r => r.earlyGap)}, total ${N(r => r.gap)} | chefão ${T(r => r.t400)} | 10 mil ${T(r => r.marcos[10_000] ?? NaN)} | 100 mil ${T(r => r.marcos[100_000] ?? NaN)} | 300 mil ${T(r => r.marcos[300_000] ?? NaN)} | 600 mil ${T(r => r.marcos[600_000] ?? NaN)} | FIM ${T(r => r.tGoal)} em ${passou.length}/${runs.length} | níveis ${N(r => r.levels * 100, '%')} | compras ${N(r => r.buys.length, '')} | árvore aos 30 min ${N(r => r.n30 * 100, '%')}, aos 45 ${N(r => r.n45 * 100, '%')}, 90% pronta em ${N(r => r.cheia * 100, '%')} da partida`)
   console.log(`  por carreira : ${porCarreira} | decreto em ${comDecreto.length}/${runs.length}${comDecreto.length ? ` com ${Math.round(med(comDecreto.map(r => r.filaDecreto)) / 1e4)}% da fila, dura ${med(comDecreto.map(r => r.avalanche)).toFixed(0)}s` : ''} | finais ${[...new Set(runs.map(r => r.final || '?'))].map(f => `${f} ${runs.filter(r => (r.final || '?') === f).length}`).join(', ')} | ramos completos ${N(r => r.ramos, '')} | gente/clique a cada 10 min ${Array.from({ length: 6 }, (_, i) => med(runs.map(r => r.clique[i + 1] ?? NaN))).map(n => n.toFixed(0)).join(' ')} | maior espera em ${mmss(med(runs.map(r => r.gapAt)))} | últimos 300 mil em ${N(r => r.fim300)} | minuto mais cheio antes do decreto ${N(r => r.pico / 1000, ' mil')}`)
+  if (ramo) console.log(`  linha ${ramo} pronta em ${T(r => { const n = UPGRADES.filter(u => u.branch === ramo && !u.excl && u.id !== 'decreto' && u.id !== 'raiz').reduce((a, u) => a + u.max, 0), b = r.buys.filter(b => { const u = UPGRADES.find(x => x.id === b[1])!; return u.branch === ramo && !u.excl && u.id !== 'decreto' && u.id !== 'raiz' }); return b.length >= n ? b[n - 1]![0] : NaN })}`)
   if (process.argv[4]) for (const r of runs) console.log(`  ${r.carreira}: fim ${mmss(r.tGoal)}, 10 mil ${mmss(r.marcos[10_000] ?? NaN)}, 100 mil ${mmss(r.marcos[100_000] ?? NaN)}, decreto ${mmss(r.buys.find(b => b[1] === 'decreto')?.[0] ?? NaN)} em ${Math.round(r.filaDecreto / 1e4)}%, dura ${r.avalanche.toFixed(0)}s, final ${r.final}, espera ${r.gap.toFixed(0)}s em ${mmss(r.gapAt)} por ${r.buys.find(b => b[0] > r.gapAt)?.[1] ?? 'fim'}, esperas ${r.buys.filter((b, i) => i && b[0] - r.buys[i - 1]![0] > 100).map(b => `${mmss(b[0])} ${b[1]}`).join(' ')}, falta ${UPGRADES.filter(u => (!ramo || u.branch === ramo) && !u.excl && r.buys.filter(b => b[1] === u.id).length < u.max).map(u => `${u.id} ${r.buys.filter(b => b[1] === u.id).length}/${u.max}`).join(' ')}`)
   if (process.argv[4] === 'c') console.log('  semente 1: ' + runs[0]!.buys.map(([t, id]) => `${mmss(t)} ${id}`).join(', '))
   check(passou.length === runs.length, `${tag}: só ${passou.length}/${runs.length} terminaram em ${LIMIT / 60} min`)
-  runs.forEach((r, i) => check(r.earlyGap <= (nome === 'martelo' ? 90 : 75), `${tag} semente ${i + 1}: ${r.earlyGap.toFixed(0)}s sem comprar nos primeiros 5min`))
+  runs.forEach((r, i) => check(r.earlyGap <= (strategy === 'fiel' ? 130 : nome === 'martelo' ? 90 : 75), `${tag} semente ${i + 1}: ${r.earlyGap.toFixed(0)}s sem comprar nos primeiros 5min`))
   // o Decreto é o auge, não um atalho: vale para todo mundo, inclusive quem segura o botão sem parar
   inside(c(r => r.fim300)[0], 215, Infinity, 'últimos 300 mil (s, mediana)'); inside(c(r => r.fim300)[1], nome === 'pessoa' ? 215 : 185, Infinity, 'últimos 300 mil, partida mais rápida (s)') // quem joga perfeito ou nunca solta o botão pode ser um pouco mais rápido
   inside(c(r => r.pico)[2], 0, 110_000, 'gente em um minuto antes do Decreto, pior partida')
@@ -222,7 +229,7 @@ function arvoreCheia() {
     check(Math.min(...tempos) >= 270, `árvore cheia (${n}) zera a fila em ${mmss(Math.min(...tempos))}, mínimo 4:30`)
   }
 }
-const JOGOS = ['misto,barato,', 'misto,valor,', 'pessoa,valor,', 'pessoa,barato,', 'martelo,valor,', 'paciente,valor,', 'segurador,valor,', ...['fila', 'dinheiro', 'braco', 'papel', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema'].map(r => `pessoa,valor,${r}`)]
+const JOGOS = ['misto,barato,', 'misto,valor,', 'pessoa,valor,', 'pessoa,barato,', 'martelo,valor,', 'paciente,valor,', 'segurador,valor,', ...['fila', 'dinheiro', 'braco', 'papel', 'tinta', 'equipe', 'jeitinho', 'cafe', 'sistema'].flatMap(r => [`pessoa,valor,${r}`, `pessoa,fiel,${r}`])]
 if (process.argv[2] && process.argv[2] !== 'todos') {
   const [n, e, f] = process.argv[2].split(','); relatar(n!, e as Strategy, f ?? '')
 } else { // cada tipo de jogador num processo

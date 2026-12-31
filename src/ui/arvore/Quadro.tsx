@@ -238,7 +238,7 @@ export function Quadro() {
         </div>
         </div>
       </div>
-      <p className="arv-regra">Deixe um ramo inteiro no <b>máximo</b> para mudar o final do jogo.</p>
+      <p className="arv-regra">O ramo mais à frente dos outros fica <b>mais barato</b>. Um ramo inteiro no <b>máximo</b> muda o final.</p>
       {atual && sel && <Detalhe key={sel.id} ref={cartao} u={atual.u} aberto={atual.aberto} levels={levels} toque={sel.via === 'toque'} golpe={golpe?.id === sel.id ? golpe.n : 0} armado={armado === sel.id} comprar={comprar} />}
       <p className="arv-so-leitor" role="status">{aviso}</p>
     </div>

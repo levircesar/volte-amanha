@@ -34,6 +34,7 @@ Metros, Y para cima. Tampo y=0; papel no centro (0,0,0), ~0.5x0.68; mesa x -1.6.
 - Finais: a última frase arma a piada e o carimbo “Volte amanhã” no meio da tela remata, com `motivo` embaixo. Todo final novo precisa dos dois.
 - Árvore: 9 colunas independentes (`ORDEM` em `content/upgrades.ts`); a linha cresce para baixo. Cada número que decide a escolha só existe no seu ramo (`DONO` em `simulate.ts`): Fila = gente por carimbada, Dinheiro = coxinhas, Braço = velocidade, Papel = tamanho, recarga e prêmio do maço, Tinta = bônus do verde e tinta, Equipe = quem atende junto (Caio e Dona Cida sobem de cargo) e a ajuda contra o Seu Osvaldo (`bossQuestions`, `bossExit`, `bossHelp`), Jeitinho = crítico e sorte, Café = combo, Sistema = poderes e eventos. Só os cargos (excl) misturam.
 - Ritmo: aos 30 min a árvore deve estar por volta de metade (robô `pessoa`) a dois terços (`misto`), e encher perto do fim. Preços em `RITMO`.
+- Especialidade: `especialidade()` (engine) dá desconto na linha mais avançada, conforme a distância para a segunda (`ESPECIALISTA`). Quem sobe tudo junto quase não ganha. O robô `fiel` segue uma linha só e precisa completá-la antes do fim. Sistema, Café e Papel não podem ter o final todo no preço do topo.
 - Ritmo: a referência é o robô `pessoa` do `simulate.ts`, calibrado por uma partida real (10 mil atendidos aos 17 min nos preços antigos). Os outros robôs jogam mais rápido.
 
 ## Conta e salvamento (src/conta)
