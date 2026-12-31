@@ -65,6 +65,8 @@ export function Quadro() {
   const selRef = useRef<Selecao | null>(null)
   const med = useRef({ topo: 64, cw: 0, ch: 0 })
   const focado = useRef<string | null>(null), ponteiro = useRef('mouse')
+  /** Até quando o atalho da dica está rolando o quadro: ficha que passa sob o mouse parado não rouba o cartão. */
+  const rolando = useRef(0)
 
   /** Largo: cartão flutua ao lado da ficha. Celular: encosta embaixo (em pé) ou à direita (deitado). */
   const doca = () => { const { innerWidth: w, innerHeight: h } = window; return w >= 900 ? null : w > h && h < 560 ? 'direita' : 'baixo' }
@@ -204,8 +206,8 @@ export function Quadro() {
     }
     else comprar(id)
   }, [])
-  const aoEntrar = useCallback((id: string, e: PE) => { if (e.pointerType === 'mouse') setSel({ id, via: 'mouse' }) }, [])
-  const aoSair = useCallback((_: string, e: PE) => { if (e.pointerType === 'mouse') setSel(focado.current ? { id: focado.current, via: 'foco' } : null) }, [])
+  const aoEntrar = useCallback((id: string, e: PE) => { if (e.pointerType === 'mouse' && performance.now() > rolando.current) setSel({ id, via: 'mouse' }) }, [])
+  const aoSair = useCallback((_: string, e: PE) => { if (e.pointerType === 'mouse') setSel(s => s?.via === 'toque' ? s : focado.current ? { id: focado.current, via: 'foco' } : null) }, [])
   const aoFocar = useCallback((id: string, e: FocusEvent) => { if (e.currentTarget.matches(':focus-visible')) { focado.current = id; setSel({ id, via: 'foco' }) } }, [])
   const aoDesfocar = useCallback((id: string) => { if (focado.current === id) { focado.current = null; setSel(s => s?.id === id && s.via === 'foco' ? null : s) } }, [])
 
@@ -245,7 +247,7 @@ export function Quadro() {
         </div>
       </div>
       <FraseEspecialidade levels={levels} />
-      {dica && !(sel && sel.via === 'toque') && <button type="button" className="arv-atalho" onClick={() => setSel({ id: dica.id, via: 'toque' })}>💡 {moedas >= upgradeCost(dica) ? 'Melhor compra' : 'Junte para'}: <b>{dica.name}</b> <small>({RAMOS[dica.branch].nome})</small></button>}
+      {dica && !(sel && sel.via === 'toque') && <button type="button" className="arv-atalho" onClick={() => { rolando.current = performance.now() + 900; setSel({ id: dica.id, via: 'toque' }) }}>💡 {moedas >= upgradeCost(dica) ? 'Melhor compra' : 'Junte para'}: <b>{dica.name}</b> <small>({RAMOS[dica.branch].nome})</small></button>}
       {atual && sel && <Detalhe key={sel.id} ref={cartao} u={atual.u} aberto={atual.aberto} levels={levels} toque={sel.via === 'toque'} golpe={golpe?.id === sel.id ? golpe.n : 0} armado={armado === sel.id} comprar={comprar} />}
       <p className="arv-so-leitor" role="status">{aviso}</p>
     </div>

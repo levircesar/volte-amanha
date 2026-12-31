@@ -42,7 +42,7 @@ export const No = memo(function No({ u, aberto, nivel, descrito, via, soma, dica
           <Selo nivel={nivel} max={u.max} grande={!!u.big} />
           <span className="arv-icone">{u.icon}</span>
           {via === 'clique' && soma && <span className="arv-gente arv-via-clique" aria-hidden="true">👥<b>+{soma}</b></span>}
-          {dica && <span className="arv-lampada" aria-hidden="true">💡 {pode ? 'Melhor compra' : 'Junte para esta'}</span>}
+          {dica && <span className="arv-lampada" aria-hidden="true">💡</span>}
           {preso && <span className="arv-indeferido">INDEFERIDO</span>}
         </span>
         <span className="arv-etiqueta">

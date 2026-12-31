@@ -218,8 +218,8 @@
   .arv-convite b { font-size: 16px; }
 }
 
-/* 💡 a melhor compra: etiqueta na ficha e atalho embaixo, para quem não quer procurar */
-.arv-lampada { position: absolute; z-index: 2; left: 50%; top: -20px; translate: -50% 0; padding: 0 9px; font-size: 16px; line-height: 26px; font-weight: 700; white-space: nowrap; color: #fff; background: #1f5fa8; border: 2px solid var(--a-tinta); border-radius: 99px; }
+/* 💡 a melhor compra: lâmpada na ficha e atalho embaixo, para quem não quer procurar */
+.arv-lampada { position: absolute; z-index: 2; left: -8px; top: -8px; font-size: 32px; line-height: 1; filter: drop-shadow(1.5px 0 var(--a-tinta)) drop-shadow(-1.5px 0 var(--a-tinta)) drop-shadow(0 1.5px var(--a-tinta)) drop-shadow(0 -1.5px var(--a-tinta)); }
 .arv-com-foco .arv-dica.arv-pode .arv-selo::before { display: block; border-color: #1f5fa8; }
 .arv-raiz .arv-atalho { position: absolute; z-index: 2; left: calc(14px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); max-width: calc(100% - 28px); min-height: 40px; padding: 6px 14px; font-size: 15px; color: #fff; background: #1f5fa8; border: 2px solid var(--a-tinta); border-radius: 6px; box-shadow: 3px 3px 0 var(--a-tinta); }
 .arv-raiz .arv-atalho:hover { background: #17497f; }
