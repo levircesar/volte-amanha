@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apagarSalvo, carregarDe, listarSalvos, salvarEm, TOTAL_QUEUE, useGame, type Salvo } from '../game/engine.ts'
 import Dialogo from './Dialogo.tsx'
 import { usePausa } from './pausa.ts'
+import { useConta } from '../conta/index.ts'
 import { clique, dataHora, duracao, inteiro, temPartida } from './util.ts'
 
 export const temSalvos = () => listarSalvos().some(Boolean)
@@ -13,6 +14,7 @@ export default function Salvos({ modo, aoFechar }: { modo: 'salvar' | 'carregar'
   const [carimbada, setCarimbada] = useState(0)
   const [erro, setErro] = useState('')
   const emJogo = useGame(temPartida)
+  const naConta = useConta(s => !!s.jogador)
   const salvar = modo === 'salvar'
 
   const fazer = (n: number, o: 'salvar' | 'carregar' | 'apagar') => {
@@ -28,7 +30,7 @@ export default function Salvos({ modo, aoFechar }: { modo: 'salvar' | 'carregar'
 
   return <Dialogo titulo={salvar ? 'Salvar jogo' : 'Carregar jogo'} classe="salvos" aoFechar={aoFechar}>
     <h2>{salvar ? 'Salvar jogo' : 'Carregar jogo'}</h2>
-    <p className="nota">{salvar ? <>Salve antes do fim para ver outros finais. As gavetas ficam neste navegador, mesmo depois de fechar.</> : 'Escolha de onde continuar. A gaveta segue guardada.'}</p>
+    <p className="nota">{salvar ? <>Salve antes do fim para ver outros finais. {naConta ? 'As gavetas vão para a sua conta e abrem em qualquer aparelho.' : 'As gavetas ficam neste navegador, mesmo depois de fechar.'}</> : 'Escolha de onde continuar. A gaveta segue guardada.'}</p>
     <ol className="gavetas">{lista.map((s, i) => {
       const n = i + 1; if (!s && !salvar) return null
       return <li key={n} className={'gaveta' + (s ? '' : ' vazia')}>

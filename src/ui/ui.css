@@ -463,3 +463,30 @@ body { margin: 0; overflow: hidden; overscroll-behavior: none; background: var(-
   .aviso .aviso-linha strong { font-size: 16px }
   .jogo:has(.aviso) .balao { display: none }
 }
+
+/* conta: convite, ficha e escolha de partida */
+.btn:disabled { opacity: .6; cursor: default; transform: none }
+.btn-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; box-shadow: 0 4px 0 var(--tinta) }
+.btn-google svg { flex: none }
+.salvo .btn { margin: 8px 0 5px; padding: 8px 14px }
+.folha h3 { margin: 0; font-size: 16px; color: var(--azul) }
+.ficha { width: min(520px, 100%) }
+.ficha-quem { display: grid; overflow-wrap: anywhere }
+.ficha small { font-size: 13px; color: var(--apagada) }
+.ficha-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 0; border: dashed var(--apagada); border-width: 1px 0 }
+.ficha-resumo dt { font-size: 13px; color: var(--apagada) }
+.ficha-resumo dd { font: 700 16px/1.25 var(--maquina) }
+.ficha-lista { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; text-align: left }
+.ficha-lista li { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border: 2px solid var(--tinta); border-radius: 5px; background: #fffdf4 }
+.ficha-lista li > div { display: grid; line-height: 1.3 }
+.ficha-icone { font-size: 28px; line-height: 1 }
+.ficha-certeza { display: grid; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--apagada) }
+.ficha-certeza p { font-weight: 700; color: var(--vermelho-esc) }
+.conflito { width: min(560px, 100%) }
+.lados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.lado { display: flex; flex-direction: column; gap: 3px; padding: 10px 10px 13px; border: 2px solid var(--tinta); border-radius: 5px; background: #fffdf4 }
+.lado p b { font: 700 19px/1.2 var(--maquina) }
+.lado small { font-size: 13px; color: var(--apagada) }
+.lado .btn { margin-top: auto; padding: 8px 6px }
+.lado small:last-of-type { margin-bottom: 8px }
+@media (max-height: 500px) { .entrar, .conflito { gap: 8px; padding: 12px 20px 16px; width: min(620px, 100%) } .entrar h2, .conflito h2 { font-size: 26px } }

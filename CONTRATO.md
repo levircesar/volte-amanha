@@ -35,3 +35,11 @@ Metros, Y para cima. Tampo y=0; papel no centro (0,0,0), ~0.5x0.68; mesa x -1.6.
 - Árvore: 9 colunas independentes (`ORDEM` em `content/upgrades.ts`); a linha cresce para baixo. Cada número que decide a escolha só existe no seu ramo (`DONO` em `simulate.ts`): Fila = gente por carimbada, Dinheiro = coxinhas, Braço = velocidade, Papel = tamanho, recarga e prêmio do maço, Tinta = bônus do verde e tinta, Equipe = quem atende junto (Caio e Dona Cida sobem de cargo) e a ajuda contra o Seu Osvaldo (`bossQuestions`, `bossExit`, `bossHelp`), Jeitinho = crítico e sorte, Café = combo, Sistema = poderes e eventos. Só os cargos (excl) misturam.
 - Ritmo: aos 30 min a árvore deve estar por volta de metade (robô `pessoa`) a dois terços (`misto`), e encher perto do fim. Preços em `RITMO`.
 - Ritmo: a referência é o robô `pessoa` do `simulate.ts`, calibrado por uma partida real (10 mil atendidos aos 17 min nos preços antigos). Os outros robôs jogam mais rápido.
+
+## Conta e salvamento (src/conta)
+- `cofre.ts` é a única porta para o localStorage da partida: automático, gavetas, finais e histórico. O motor grava por ele e não sabe se há conta. Som e dicas são do navegador e ficam de fora.
+- Sem conta, valem as chaves de sempre (`volte-amanha-*`). Com conta, cada jogador tem a própria cópia (`va-conta-<id>:*`), apagada ao sair.
+- `index.ts` envia o que mudou ao backend do Automator (`/api/game`, em `api.ts`): grava aqui primeiro, envia depois. Automático a cada 30 s, ao voltar ao início e ao esconder a aba; o resto, na hora.
+- O automático tem `rev`. Se a conta andou em outro aparelho, a pessoa escolhe no hub (`Conflito.tsx`); nunca no meio da partida. Gavetas: vale a última gravação.
+- Ao entrar, o que foi jogado como anônimo vai para a conta. O que não couber continua no navegador.
+- `VITE_API_URL` troca o servidor. Padrão: `http://localhost:3001` em dev e `https://automator.rivelsec.com` no build. A origem do jogo precisa estar em `GAME_ORIGINS` no Automator.
