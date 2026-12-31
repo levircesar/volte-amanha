@@ -1,6 +1,6 @@
 import type { Branch, Upgrade } from '../../game/types.ts'
 import { ORDEM, UPGRADES, centroRamo } from '../../content/upgrades.ts'
-import { isUnlocked, ramosCompletos } from '../../game/engine.ts'
+import { especialidade, isUnlocked, ramosCompletos } from '../../game/engine.ts'
 
 export const POR_ID = new Map(UPGRADES.map(u => [u.id, u]))
 export const CELULA_X = 186, CELULA_Y = 186
@@ -46,6 +46,11 @@ export const nodoInicial = (levels: Levels): Upgrade | undefined => {
 export function progressoRamo(b: Branch, levels: Levels) {
   const us = UPGRADES.filter(u => u.branch === b && !u.excl && u.id !== 'decreto')
   return { feitas: us.filter(u => (levels[u.id] ?? 0) >= u.max).length, total: us.length, completo: ramosCompletos(levels).includes(b) }
+}
+/** Desconto da linha mais avançada, em %. 0 enquanto não dá para notar. */
+export function descontoRamo(b: Branch, levels: Levels) {
+  const e = especialidade(levels), d = e?.ramo === b ? Math.floor((1 - e.paga) * 100) : 0
+  return d >= 5 ? Math.min(d, 99) : 0
 }
 /** Escolha única: as outras do mesmo grupo e, se já houver, a escolhida. */
 export const rivais = (u: Upgrade) => u.excl ? UPGRADES.filter(o => o !== u && o.excl === u.excl) : []

@@ -40,6 +40,7 @@ export const PAGINAS: Pagina[] = [
   { id: 'melhorias', aba: 'Melhorias', titulo: 'Gaste seus vales', itens: [
     { icone: '🗂️', forte: 'Compre no botão Melhorias.', texto: 'Com o quadro aberto, o jogo inteiro espera por você.' },
     { icone: '🔓', forte: 'Uma compra libera as vizinhas.', texto: `São ${N_RAMOS} ramos independentes, um por coluna. Quanto mais embaixo, mais forte.` },
+    { icone: '🎓', forte: 'Especialista paga menos.', texto: 'O ramo mais à frente dos outros ganha desconto. Quanto maior a distância, mais barato.' },
     { icone: '👑', forte: `Cargo: escolha só 1 de ${N_CARREIRAS}.`, texto: 'É um bônus forte: clique, equipe ou poderes. Escolheu um, os outros fecham até a próxima partida.' },
   ] },
   { id: 'eventos', aba: 'Eventos', titulo: 'De repente, na repartição', itens: [
@@ -58,7 +59,7 @@ export const PAGINAS: Pagina[] = [
   { id: 'salvar', aba: 'Salvamento', titulo: 'O jogo salva sozinho', itens: [
     { icone: '🔄', forte: 'Pode fechar a página.', texto: 'Ele salva a toda hora, a cada compra e ao sair. Depois, use Continuar.' },
     { icone: '💾', forte: 'Quer escolher a hora?', texto: `No menu ☰, Salvar jogo guarda a partida em uma de ${ESPACOS} gavetas. Carregar jogo volta àquele ponto. Salve antes do fim para ver outros finais.` },
-    { icone: '📍', forte: 'Fica só neste navegador.', texto: 'Não vai para outro aparelho, e a janela anônima esquece tudo ao fechar.' },
+    { icone: '📍', forte: 'Com Google, vai junto com você.', texto: 'A conta abre em qualquer aparelho. Como anônimo, fica só neste navegador, e a janela anônima esquece tudo ao fechar.' },
     { icone: '🗑️', forte: 'O que apaga o Continuar:', texto: 'zerar a fila, confirmar um jogo novo ou carregar uma gaveta. As gavetas ficam até você apagar ou limpar os dados do navegador.' },
     { icone: '🏅', forte: 'Os finais vistos ficam.', texto: 'Moram no álbum da tela inicial. Só limpar os dados do navegador apaga.' },
   ] },

@@ -126,7 +126,26 @@ let ultimoEvento: EventKind | null = null
 let ajudaT = 0, nextEvent = 60, bossRetryAt = BOSS_AT, saveT = 0
 const MUDO = 'volte-amanha-mudo'
 function lerFinais(): string[] { const d = ler(FINAIS_VISTOS); return Array.isArray(d) ? d.filter(x => FINAIS.some(f => f.id === x)) : [] }
-export const upgradeCost = (u: Upgrade, level = get().levels[u.id] ?? 0) => Math.ceil(u.cost * u.growth ** level)
+const precoCheio = (u: Upgrade, level: number) => Math.ceil(u.cost * u.growth ** level)
+/** Conta para o ramo: o Crachá, os cargos e o Decreto ficam de fora. */
+const doRamo = (u: Upgrade) => u.id !== 'raiz' && u.id !== 'decreto' && !u.excl
+const NIVEIS_RAMO = UPGRADES.reduce((t, u) => { if (doRamo(u)) t[u.branch] = (t[u.branch] ?? 0) + u.max; return t }, {} as Partial<Record<Branch, number>>)
+/** Força do desconto: com a linha inteira à frente de todas as outras, o preço cairia até 10^-ESPECIALISTA. */
+const ESPECIALISTA = 3
+let deLevels: Record<string, number> | null = null, aEspecialidade: { ramo: Branch; paga: number } | null = null
+/** A linha mais avançada (em proporção) e a parte do preço que se paga nela. O desconto cresce com a distância para a segunda:
+ *  quem segue uma linha paga menos, quem sobe todas juntas paga o preço normal, e trocar de linha nunca dá salto. */
+export function especialidade(levels = get().levels) {
+  if (levels === deLevels) return aEspecialidade
+  const tem: Partial<Record<Branch, number>> = {}
+  for (const u of UPGRADES) if (doRamo(u) && levels[u.id]) tem[u.branch] = (tem[u.branch] ?? 0) + levels[u.id]! / NIVEIS_RAMO[u.branch]!
+  const [um, dois] = Object.entries(tem).sort((a, b) => b[1] - a[1])
+  deLevels = levels; return aEspecialidade = um ? { ramo: um[0] as Branch, paga: 10 ** (-ESPECIALISTA * (um[1] - (dois?.[1] ?? 0))) } : null
+}
+export const upgradeCost = (u: Upgrade, level = get().levels[u.id] ?? 0, levels = get().levels) => {
+  const e = doRamo(u) ? especialidade(levels) : null
+  return e?.ramo === u.branch ? Math.max(1, Math.ceil(precoCheio(u, level) * e.paga)) : precoCheio(u, level)
+}
 /** O Decreto precisa da assinatura do Seu Osvaldo: só abre depois da última visita dele, com a fila já no fim. */
 export const assinado = (u: Upgrade) => u.id !== 'decreto' || get().chefes >= CHEFES.length
 export const isUnlocked = (u: Upgrade, levels = get().levels) => !u.requires.length || (assinado(u) && u.requires.some(r => (levels[r] ?? 0) > 0))
@@ -137,7 +156,7 @@ export const ramosCompletos = (levels = get().levels): Branch[] => (['fila', 'di
 function decidirFinal(s: State): string {
   const ramos = ramosCompletos(s.levels); if (ramos.length >= 4) return 'tudo'
   // com mais de um ramo completo, vale um final ainda não visto; entre eles, o ramo em que a pessoa mais investiu
-  const gasto = (b: Branch) => UPGRADES.reduce((t, u) => { if (u.branch === b && !u.excl && u.id !== 'decreto') for (let l = 0; l < u.max; l++) t += upgradeCost(u, l); return t }, 0)
+  const gasto = (b: Branch) => UPGRADES.reduce((t, u) => { if (u.branch === b && !u.excl && u.id !== 'decreto') for (let l = 0; l < u.max; l++) t += precoCheio(u, l); return t }, 0)
   if (ramos.length) { const porGasto = [...ramos].sort((a, b) => gasto(b) - gasto(a)); return porGasto.find(r => !s.finais.includes(r)) ?? porGasto[0]! }
   return s.levels.caramelo && !UPGRADES.some(u => u.excl && s.levels[u.id]) ? 'caramelo' : 'padrao'
 }

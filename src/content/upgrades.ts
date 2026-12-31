@@ -12,7 +12,7 @@ export const centroRamo = (b: Branch) => (ORDEM.indexOf(b) - (ORDEM.length - 1) 
 const node = (branch: Branch) => (id: string, [lado, y]: [number, number], requires: string[], icon: string, name: string, joke: string, [max, cost, growth]: [number, number, number], effects: Effect[], big = false, special?: string, excl?: string): Upgrade =>
   ({ id, name, joke, icon, branch, x: id === 'raiz' ? 0 : centroRamo(branch) + lado / 2, y, requires, max, cost, growth, effects, ...(big ? { big } : {}), ...(special ? { special } : {}), ...(excl ? { excl } : {}) })
 /** Ritmo do jogo num lugar só: quanto custa uma compra feita no minuto [m] de uma partida comum ([m, log10 do preço]). */
-const RITMO: [number, number][] = [[0, 0.70], [0.5, 2.10], [1, 2.12], [2, 2.76], [3, 3.71], [4, 4.02], [5, 4.23], [6, 4.41], [8, 4.92], [10, 5.30], [12, 5.75], [15, 6.18], [18, 6.55], [22, 7.21], [26, 7.70], [30, 8.10], [35, 8.78], [40, 9.62], [45, 10.10], [50, 10.35], [55, 10.60], [60, 10.80], [66, 11.00]]
+const RITMO: [number, number][] = [[0, 0.70], [0.5, 2.10], [1, 2.12], [2, 2.76], [3, 3.71], [4, 4.02], [5, 4.23], [6, 4.41], [8, 4.92], [10, 5.30], [12, 5.75], [15, 6.18], [18, 6.57], [22, 7.27], [26, 7.79], [30, 8.22], [35, 8.90], [40, 9.74], [45, 10.22], [50, 10.47], [55, 10.72], [60, 10.92], [66, 11.12]]
 const preco = (m: number) => {
   const i = Math.max(1, RITMO.findIndex(p => p[0] >= m)), [a, x] = RITMO[i - 1]!, [b, y] = RITMO[i]!
   return 10 ** (x + (y - x) * (m - a) / (b - a))
@@ -69,9 +69,9 @@ export const UPGRADES: Upgrade[] = [
   P('esteira', [0, 4], ['dedomolhado', 'maco'], '🛤️', 'Esteira de Papel', 'Emprestada do supermercado. Não perguntaram.', aos(1, 15), [add('paperMax', 4)], true, 'Recarga automática de papel: nem segurando o carimbo para'),
   P('verso', [-1, 5], ['esteira'], '🔄', 'Frente e Verso', 'O verso é outro setor. Assinou também.', aos(2, 18, 27.5), [add('paperMax', 6)]),
   P('brinde', [1, 5], ['esteira'], '🔖', 'Brinde do Fornecedor', 'Um chaveiro em forma de processo. Pesa igual.', aos(2, 21, 30.5), [add('packPrize', 0.5)]),
-  P('continuo', [0, 6], ['verso', 'brinde'], '🖨️', 'Formulário Contínuo', 'O furinho do lado é a melhor parte do serviço.', aos(2, 33.5, 47), [add('paperMax', 8), add('packPrize', 0.25)]),
-  P('timbrado', [0, 7], ['continuo'], '⚜️', 'Papel Timbrado', 'O brasão custou mais que o prédio.', aos(1, 51.5), [add('packPrize', 1.5)], true, 'Prêmio do maço em papel chique'),
-  P('almoxarifado', [0, 8], ['timbrado'], '🗝️', 'Chave do Almoxarifado', 'A única cópia estava trancada lá dentro.', aos(4, 55.5, 60), [mul('packPrize', 1.25)]),
+  P('continuo', [0, 6], ['verso', 'brinde'], '🖨️', 'Formulário Contínuo', 'O furinho do lado é a melhor parte do serviço.', aos(2, 30, 42), [add('paperMax', 8), add('packPrize', 0.25)]),
+  P('timbrado', [0, 7], ['continuo'], '⚜️', 'Papel Timbrado', 'O brasão custou mais que o prédio.', aos(1, 46), [add('packPrize', 1.5)], true, 'Prêmio do maço em papel chique'),
+  P('almoxarifado', [0, 8], ['timbrado'], '🗝️', 'Chave do Almoxarifado', 'A única cópia estava trancada lá dentro.', aos(4, 50, 58), [mul('packPrize', 1.25)]),
   // TINTA: o verde paga mais, e a tinta dura
   T('tinta', [0, 2], ['raiz'], '🖋️', 'Tinta de Verdade', 'A anterior era suco de uva. Homologado.', aos(3, 0, 4), [add('perfectBonus', 0.5)]),
   T('tinteiro', [-1, 3], ['tinta'], '🪣', 'Balde de Tinta', 'A almofada original virou decoração.', aos(3, 2, 14), [add('inkMax', 6), add('freshStamps', 3)]),
@@ -116,25 +116,25 @@ export const UPGRADES: Upgrade[] = [
   J('ministerio', [0, 8], ['jeitinho7'], '🏰', 'Ministério do Jeitinho', 'Sem endereço. Mas todo mundo sabe chegar.', aos(3, 54.5, 56.5), [add('luck', 0.3), add('critMult', 2)]),
   // CAFÉ: combo, ritmo e Sexta 16h59
   C('cafezinho', [0, 2], ['raiz'], '☕', 'Cafezinho da Garrafa Térmica', 'Feito na segunda, servido até sexta.', aos(3, 1, 6.5), [add('comboStep', 0.02)], false, 'A fila também ganha cafezinho'),
-  C('requentado', [-1, 3], ['cafezinho'], '♨️', 'Café Requentado', 'Já foi esquentado mais vezes que a cadeira.', aos(2, 5.5, 14), [add('comboCap', 3)]),
-  C('bolo', [1, 3], ['cafezinho'], '🎂', 'Bolo de Alguém', 'Ninguém sabe quem faz anos. Parabéns!', aos(2, 10, 21), [add('comboCap', 5)], false, 'A fila entra na festa, de chapéu'),
-  C('pausa', [0, 4], ['requentado', 'bolo'], '⏸️', 'Pausa do Café do Café', 'Para descansar da pausa anterior.', aos(2, 27.5, 37), [add('comboStep', 0.04)]),
-  C('sexta', [-1, 5], ['requentado'], '🕔', 'Sextou com Ofício', 'Alegria autorizada em papel timbrado.', aos(2, 16.5, 25.5), [add('frenzyTime', 4)], true, 'A fila dança de óculos escuros'),
-  C('chuva', [1, 5], ['bolo'], '🌧️', 'Chuva de Coxinha', 'Previsão: 100% de chance de fritura.', aos(1, 19), [add('critChance', 0.03)], true, 'Todo crítico faz chover e paga em dobro. A fila abre o guarda-chuva'),
-  C('horaextra', [0, 6], ['sexta', 'pausa'], '🌙', 'Hora Extra Simbólica', 'O pagamento também é simbólico.', aos(1, 43), [add('frenzyTime', 4), add('comboCap', 10)], true),
-  C('pamonha', [-1, 7], ['sexta'], '🌽', 'Carro da Pamonha', 'Passou na porta. A fila foi atrás.', aos(1, 22.5), [add('frenzyTime', 1)], true, 'A cada 20 carimbadas, passa o carro e leva gente da fila'),
-  C('garrafao', [1, 7], ['chuva'], '🫖', 'Garrafão de 5 Litros', 'O edital pedia 500 ml. Vírgula é outro setor.', aos(2, 34, 46), [add('comboStep', 0.03)]),
-  C('feriado', [0, 8], ['horaextra'], '🏖️', 'Feriado Prolongado', 'Emendou com o próximo. E com o outro.', aos(4, 48.5, 53), [add('frenzyTime', 1)], true, 'A cada 60 carimbadas, é feriado: um mar de gente vai embora'),
-  C('cafeteira', [0, 9], ['feriado'], '🏭', 'Cafeteira Industrial', 'Barulho de avião. Gosto de avião também.', aos(4, 48.5, 54), [mul('comboStep', 1.3)]),
+  C('requentado', [-1, 3], ['cafezinho'], '♨️', 'Café Requentado', 'Já foi esquentado mais vezes que a cadeira.', aos(2, 4.5, 11), [add('comboCap', 3)]),
+  C('bolo', [1, 3], ['cafezinho'], '🎂', 'Bolo de Alguém', 'Ninguém sabe quem faz anos. Parabéns!', aos(2, 8, 17), [add('comboCap', 5)], false, 'A fila entra na festa, de chapéu'),
+  C('pausa', [0, 4], ['requentado', 'bolo'], '⏸️', 'Pausa do Café do Café', 'Para descansar da pausa anterior.', aos(2, 22, 31), [add('comboStep', 0.04)]),
+  C('sexta', [-1, 5], ['requentado'], '🕔', 'Sextou com Ofício', 'Alegria autorizada em papel timbrado.', aos(2, 13, 21), [add('frenzyTime', 4)], true, 'A fila dança de óculos escuros'),
+  C('chuva', [1, 5], ['bolo'], '🌧️', 'Chuva de Coxinha', 'Previsão: 100% de chance de fritura.', aos(1, 16), [add('critChance', 0.03)], true, 'Todo crítico faz chover e paga em dobro. A fila abre o guarda-chuva'),
+  C('horaextra', [0, 6], ['sexta', 'pausa'], '🌙', 'Hora Extra Simbólica', 'O pagamento também é simbólico.', aos(1, 35), [add('frenzyTime', 4), add('comboCap', 10)], true),
+  C('pamonha', [-1, 7], ['sexta'], '🌽', 'Carro da Pamonha', 'Passou na porta. A fila foi atrás.', aos(1, 20), [add('frenzyTime', 1)], true, 'A cada 20 carimbadas, passa o carro e leva gente da fila'),
+  C('garrafao', [1, 7], ['chuva'], '🫖', 'Garrafão de 5 Litros', 'O edital pedia 500 ml. Vírgula é outro setor.', aos(2, 28, 38), [add('comboStep', 0.03)]),
+  C('feriado', [0, 8], ['horaextra'], '🏖️', 'Feriado Prolongado', 'Emendou com o próximo. E com o outro.', aos(4, 39, 50), [add('frenzyTime', 1)], true, 'A cada 60 carimbadas, é feriado: um mar de gente vai embora'),
+  C('cafeteira', [0, 9], ['feriado'], '🏭', 'Cafeteira Industrial', 'Barulho de avião. Gosto de avião também.', aos(4, 41, 53), [mul('comboStep', 1.3)]),
   // SISTEMA: poderes e eventos
-  S('roteador', [0, 2], ['raiz'], '📡', 'Tirar da Tomada', 'E colocar de novo. TI concluída.', aos(2, 0.5, 4), [add('eventRate', 0.1), mul('queuePower', 1.05)]),
-  S('planilha', [-1, 3], ['roteador'], '📊', 'Planilha Final v7 (2)', 'A certa é a “final mesmo AGORA VAI”.', aos(2, 7.5, 16.5), [mul('queuePower', 1.05)]),
-  S('senha', [1, 3], ['roteador'], '🔑', 'Senha no Monitor', 'Colada com fita. A dica é: olhe a fita.', aos(2, 7.5, 19), [add('eventRate', 0.1)]),
-  S('sistemanovo', [-1, 4], ['planilha'], '💾', 'Sistema Novo', 'Igual ao velho, só que agora em bege.', aos(2, 22.5, 32), [mul('queuePower', 1.1)]),
-  S('raio', [1, 4], ['senha'], '⚡', 'Curto-Circuito', 'O eletricista olhou, benzeu e foi embora.', aos(1, 13), [add('eventRate', 0.05)], true, 'A cada 10 carimbadas, um raio atende a fila'),
-  S('backup', [-1, 5], ['sistemanovo'], '🗄️', 'Backup em Papel', 'Imprimiram a internet. Falta grampear.', aos(2, 35, 47.5), [add('eventRate', 0.05), mul('queuePower', 1.05)]),
-  S('ovni', [1, 5], ['raio'], '🛸', 'Abdução Administrativa', 'Levados para outro setor. Bem outro.', aos(1, 25.5), [add('eventRate', 0.05)], true, 'A cada 30 carimbadas, um disco leva gente. Alguns voltam verdes'),
-  S('memoria', [0, 6], ['backup'], '🖥️', 'Computador com Memória', 'Lembra de tudo, principalmente das suas falhas.', aos(1, 48.5), [mul('queuePower', 1.15)], true),
-  S('ia', [-1, 7], ['memoria'], '🤖', 'IA que Nega Tudo', 'Treinada com 40 anos de “não”.', aos(3, 48.5, 51.5), [mul('queuePower', 1.08)]),
-  S('buraco', [1, 7], ['ovni'], '🕳️', 'Buraco Negro Administrativo', 'Nem a luz sai de lá. Processo então…', aos(3, 43, 51.5), [add('luck', 0.1)], true, 'A cada 90 carimbadas, engole um pedaço enorme da fila'),
+  S('roteador', [0, 2], ['raiz'], '📡', 'Tirar da Tomada', 'E colocar de novo. TI concluída.', aos(2, 0.5, 3), [add('eventRate', 0.1), mul('queuePower', 1.05)]),
+  S('planilha', [-1, 3], ['roteador'], '📊', 'Planilha Final v7 (2)', 'A certa é a “final mesmo AGORA VAI”.', aos(2, 5, 12), [mul('queuePower', 1.05)]),
+  S('senha', [1, 3], ['roteador'], '🔑', 'Senha no Monitor', 'Colada com fita. A dica é: olhe a fita.', aos(2, 5.5, 14), [add('eventRate', 0.1)]),
+  S('sistemanovo', [-1, 4], ['planilha'], '💾', 'Sistema Novo', 'Igual ao velho, só que agora em bege.', aos(2, 17, 26), [mul('queuePower', 1.1)]),
+  S('raio', [1, 4], ['senha'], '⚡', 'Curto-Circuito', 'O eletricista olhou, benzeu e foi embora.', aos(1, 9), [add('eventRate', 0.05)], true, 'A cada 10 carimbadas, um raio atende a fila'),
+  S('backup', [-1, 5], ['sistemanovo'], '🗄️', 'Backup em Papel', 'Imprimiram a internet. Falta grampear.', aos(2, 29, 38), [add('eventRate', 0.05), mul('queuePower', 1.05)]),
+  S('ovni', [1, 5], ['raio'], '🛸', 'Abdução Administrativa', 'Levados para outro setor. Bem outro.', aos(1, 21), [add('eventRate', 0.05)], true, 'A cada 30 carimbadas, um disco leva gente. Alguns voltam verdes'),
+  S('memoria', [0, 6], ['backup'], '🖥️', 'Computador com Memória', 'Lembra de tudo, principalmente das suas falhas.', aos(1, 40), [mul('queuePower', 1.15)], true),
+  S('ia', [-1, 7], ['memoria'], '🤖', 'IA que Nega Tudo', 'Treinada com 40 anos de “não”.', aos(3, 43, 51), [mul('queuePower', 1.08)]),
+  S('buraco', [1, 7], ['ovni'], '🕳️', 'Buraco Negro Administrativo', 'Nem a luz sai de lá. Processo então…', aos(3, 35, 48), [add('luck', 0.1)], true, 'A cada 90 carimbadas, engole um pedaço enorme da fila'),
 ]

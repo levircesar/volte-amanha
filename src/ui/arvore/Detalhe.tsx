@@ -1,7 +1,7 @@
 import type { CSSProperties, Ref } from 'react'
 import type { Upgrade } from '../../game/types.ts'
 import { CHEFES, assinado, computeStats, fmt, upgradeCost, useGame } from '../../game/engine.ts'
-import { POR_ID, RAMOS, escolhida, rivais, semPrefixo } from './base.ts'
+import { POR_ID, RAMOS, descontoRamo, escolhida, rivais, semPrefixo } from './base.ts'
 import type { Levels } from './base.ts'
 import { cliqueCom, gente, nomeStat, poderCom, textoEfeito, valorStat, viaFila } from './formato.ts'
 
@@ -41,6 +41,7 @@ export function Detalhe({ ref, u, aberto, levels, toque, golpe, armado, comprar 
   const atual = computeStats(levels), prox = max ? atual : computeStats({ ...levels, [u.id]: nivel + 1 })
   const outra = escolhida(u, levels)
   const semAssinatura = useGame(() => !assinado(u)) && u.requires.some(r => (levels[r] ?? 0) > 0)
+  const desconto = max || u.excl || u.id === 'decreto' || u.id === 'raiz' ? 0 : descontoRamo(u.branch, levels)
   const chaves = u.requires.flatMap(r => POR_ID.get(r)?.name ?? [])
   return (
     <div ref={ref} id="arv-detalhe" className={'arv-detalhe' + (toque ? ' arv-toque' : '')} style={{ '--ramo': ramo.cor } as CSSProperties}>
@@ -48,7 +49,7 @@ export function Detalhe({ ref, u, aberto, levels, toque, golpe, armado, comprar 
         <div className="arv-corpo">
           <div className="arv-cab">
             <span className="arv-cab-icone" aria-hidden="true">{u.icon}</span>
-            <div><h3>{u.name}</h3><p className="arv-cab-ramo"><span>{ramo.nome}</span> Nível {nivel} de {u.max}</p></div>
+            <div><h3>{u.name}</h3><p className="arv-cab-ramo"><span>{ramo.nome}</span> Nível {nivel} de {u.max}{desconto > 0 && <> · <b>−{desconto}% de especialista</b></>}</p></div>
           </div>
           {outra ? <p className="arv-unica arv-perdida"><b>Você já tem um cargo</b>É {semPrefixo(outra.name)}. Só dá para trocar em um jogo novo.</p>
             : u.excl && !max && <p className="arv-unica"><b>Cargo: escolha só 1 de {rivais(u).length + 1}</b>É um bônus forte que vale a partida toda. Os outros fecham: {rivais(u).map(o => semPrefixo(o.name)).join(' e ')}. Não é preciso ter cargo para completar o ramo.</p>}

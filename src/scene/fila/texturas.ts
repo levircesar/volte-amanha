@@ -128,7 +128,7 @@ export const texCartazes = () => tela(2048, 1024, c => {
   })
 })
 
-/** Painel do guichê: um letreiro que comenta o jogo. Quem conta a fila é só o cartão do HUD. */
+/** Painel do guichê: a senha chamada, ou um comentário quando algo foge da rotina. */
 export function pintarPainel(c: CanvasRenderingContext2D, texto: string) {
   c.fillStyle = '#170b09'; c.fillRect(0, 0, 512, 192)
   c.fillStyle = '#ffc93c'; c.textBaseline = 'middle'; c.font = '900 40px system-ui, sans-serif'
