@@ -1,7 +1,7 @@
 /** Validador + simulação de balanceamento. Rodar: node src/content/simulate.ts (lista cada compra da semente 1 do jogador misto). */
 import { melhorCompra } from '../game/dica.ts'
 import { spawn } from 'node:child_process'
-import { podeTrocarFoco, DIA_SEGUNDOS, PREMIO_DIA, antiguidade, falta, forcaPoder, TOTAL_QUEUE, BOSS_AT, DECRETO, DECRETO_RECARGA, PODERES, bloqueado, ramosCompletos, BASE_STATS, CHARGE_SECONDS, COOLDOWN_SECONDS, RECARGA_SECONDS, SLAM_SECONDS, actions, computeStats, isUnlocked, live, tick, upgradeCost, useGame } from '../game/engine.ts'
+import { mediaSorte, SORTE_INICIAL, podeTrocarFoco, DIA_SEGUNDOS, PREMIO_DIA, antiguidade, falta, forcaPoder, TOTAL_QUEUE, BOSS_AT, DECRETO, DECRETO_RECARGA, PODERES, bloqueado, ramosCompletos, BASE_STATS, CHARGE_SECONDS, COOLDOWN_SECONDS, RECARGA_SECONDS, SLAM_SECONDS, actions, computeStats, isUnlocked, live, tick, upgradeCost, useGame } from '../game/engine.ts'
 import type { Branch, Rarity, Stat, Upgrade } from '../game/types.ts'
 import { DOCS } from './docs.ts'
 import { BOSS_QUESTIONS, MILESTONES, QUALITY_LINES, TICKER } from './texts.ts'
@@ -52,6 +52,7 @@ function validate() {
     if (a === c || a === d || b === c || b === d) return
     check(!(side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0), `linhas cruzam: ${a.id}-${b.id} e ${c.id}-${d.id}`)
   }))
+  for (const u of UPGRADES) { const ps = u.requires.map(r => by.get(r)!).filter(p => p.id !== 'raiz'); check(!ps.length || ps.some(p => p.cost <= u.cost), `${u.id}: mais barato que todos os pais`) }
   const seen = new Set(['raiz']); for (let i = 0; i < UPGRADES.length; i++) for (const u of UPGRADES) if (u.requires.some(r => seen.has(r))) seen.add(u.id)
   for (const u of UPGRADES) check(seen.has(u.id), `${u.id}: inalcançável`)
   const used = new Set(UPGRADES.flatMap(u => u.effects.map(e => e.stat)))
@@ -81,13 +82,14 @@ const SKILLS: Skill[] = [
 type Strategy = 'barato' | 'valor' | 'fiel' | 'dono' | 'dica'
 const DT = 1 / 60, LIMIT = 150 * 60
 
-function income(st: Record<Stat, number>, k: Skill) {
+function income(st: Record<Stat, number>, k: Skill, lv = useGame.getState().levels) {
   const run = k.perfeito > 0.9 ? 99 : k.perfeito / (1 - k.perfeito), cm = 1 + Math.min(run, st.comboCap) * st.comboStep
   const rar = (80 + st.luck * (42 + 45 + 48 + 30)) / (80 + st.luck * 20)
   const per = (k.perfeito * st.perfectBonus * cm + 1 - k.perfeito) * st.value * rar * st.people * (1 + Math.floor(st.ricochet) * 0.5) * (1 + st.critChance * (st.critMult - 1))
   const cycle = (k.perfeito * (1 - st.perfectWindow) + (1 - k.perfeito) * 0.35) * CHARGE_SECONDS / st.chargeSpeed + 0.12 + SLAM_SECONDS + COOLDOWN_SECONDS / st.cooldownSpeed
     + (RECARGA_SECONDS / st.inkSpeed * 0.7 + 0.2) / st.inkMax + (RECARGA_SECONDS / st.paperSpeed * 0.7 + 0.2) / st.paperMax // paradas para molhar e pegar papel
-  return per / cycle * (1 + st.packPrize / 8) * (1 + st.frenzyTime * 5 / DIA_SEGUNDOS) * (1 + st.morning * 0.44 + st.lunch * 0.11) * antiguidade({ ...useGame.getState(), stats: st }) + per * st.dayPay * PREMIO_DIA / DIA_SEGUNDOS + st.autoRate * st.value * 0.6
+  const tipico = st.value * st.perfectBonus * cm * st.people * (1 + Math.floor(st.ricochet) * 0.5) * mediaSorte(st) / SORTE_INICIAL // o `typicalGain` do motor: maço e dia pagam nele
+  return (per + (lv.maco ? tipico * st.packPrize / 8 : 0)) / cycle * (1 + st.frenzyTime * 5 / DIA_SEGUNDOS) * (1 + st.morning * 0.44 + st.lunch * 0.11) * antiguidade({ ...useGame.getState(), stats: st }) + tipico * st.dayPay * PREMIO_DIA / DIA_SEGUNDOS + st.autoRate * st.value * 0.6
 }
 /** Pessoas por segundo, contando equipe e poderes. */
 function vazao(st: Record<Stat, number>, lv: Record<string, number>, k: Skill) {
@@ -133,7 +135,7 @@ function choose(strategy: Strategy, k: Skill, jaPaga = false): Upgrade | undefin
     if (perseguindo && (fiel || minuto >= MEIO) && u.branch === foco) return c
     if (strategy === 'barato') return c * (perseguindo ? 4 : 1)
     const lv = { ...s.levels, [u.id]: (s.levels[u.id] ?? 0) + 1 }, st = computeStats(lv)
-    const melhora = Math.max(income(st, k) / now, 1 + (vazao(st, lv, k) / v0 - 1) * 0.7) - 1 // coxinha ou fila andando: o jogador gosta dos dois
+    const melhora = Math.max(income(st, k, lv) / now, 1 + (vazao(st, lv, k) / v0 - 1) * 0.7) - 1 // coxinha ou fila andando: o jogador gosta dos dois
     return c * (1 + 1 / Math.max(melhora, 0.01) * 0.3)
   }
   let best: Upgrade | undefined, b = Infinity

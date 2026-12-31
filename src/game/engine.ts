@@ -169,7 +169,7 @@ export const upgradeCost = (u: Upgrade, level = get().levels[u.id] ?? 0, levels 
 export const podeTrocarFoco = (s: State = get()) => !s.foco || (!ramosCompletos(s.levels).includes(s.foco) && (s.dia <= 1 || s.dia > s.focoDia))
 /** O Decreto precisa da assinatura do Seu Osvaldo: só abre depois da última visita dele, com a fila já no fim. */
 export const assinado = (u: Upgrade) => u.id !== 'decreto' || get().chefes >= CHEFES.length
-export const isUnlocked = (u: Upgrade, levels = get().levels) => !u.requires.length || (assinado(u) && u.requires.some(r => (levels[r] ?? 0) > 0))
+export const isUnlocked = (u: Upgrade, levels = get().levels) => !u.requires.length || (levels[u.id] ?? 0) > 0 || (assinado(u) && u.requires.some(r => (levels[r] ?? 0) > 0)) // quem já tem um nível continua subindo, mesmo se o fio mudou de lugar
 /** Escolha única: outro do mesmo grupo já foi comprado. */
 export const bloqueado = (u: Upgrade, levels = get().levels) => !!u.excl && UPGRADES.some(o => o !== u && o.excl === u.excl && (levels[o.id] ?? 0) > 0)
 /** Ramos com todas as melhorias no máximo (carreiras e o Decreto não contam). */
@@ -199,7 +199,7 @@ export const mediaSorte = (st: Record<Stat, number>) => {
   let peso = 0, valor = 0; for (const r of Object.keys(WEIGHT) as Rarity[]) { const w = WEIGHT[r] * (r === 'comum' ? 1 : st.luck); peso += w; valor += w * RARITY_MULT[r] }
   return valor / peso * (1 + st.critChance * (st.critMult - 1))
 }
-const SORTE_INICIAL = mediaSorte(BASE_STATS)
+export const SORTE_INICIAL = mediaSorte(BASE_STATS)
 /** Valor típico de uma carimbada boa, para prêmios proporcionais: acompanha todos os ramos, então prêmio nunca vira troco. */
 export const typicalGain = (s: State = get()) => s.stats.value * s.stats.perfectBonus * s.stats.people * (1 + Math.floor(s.stats.ricochet) * 0.5) * comboMult(s) * antiguidade(s) * mediaSorte(s.stats) / SORTE_INICIAL
 
